@@ -4,9 +4,9 @@ import { User } from "../users/user.model.js";
 import { toPublicUser } from "../users/user.mapper.js";
 
 import type { PublicUser } from "../users/user.types.js";
-import type { RegisterInput } from "./auth.validation.js";
+import type { RegisterInput,LoginInput } from "./auth.validation.js";
 
-import { hashPassword } from "../../utils/password.js";
+import { hashPassword,verifyPassword } from "../../utils/password.js";
 import { AppError } from "../../errors/AppError.js";
 
 export const registerUser = async (
@@ -57,4 +57,37 @@ export const registerUser = async (
 
     throw error;
   }
+};
+
+export const loginUser = async (
+  input: LoginInput
+): Promise<PublicUser> => {
+  const { email, password } = input;
+
+  const user = await User.findOne({
+    email,
+  }).select("+passwordHash");
+
+  if (!user) {
+    throw new AppError(
+      401,
+      "INVALID_CREDENTIALS",
+      "Invalid email or password"
+    );
+  }
+
+  const isPasswordValid = await verifyPassword(
+    password,
+    user.passwordHash
+  );
+
+  if (!isPasswordValid) {
+    throw new AppError(
+      401,
+      "INVALID_CREDENTIALS",
+      "Invalid email or password"
+    );
+  }
+
+  return toPublicUser(user);
 };

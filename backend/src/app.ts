@@ -4,6 +4,7 @@ import { AppError } from "./errors/AppError.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import apiRoutes from "./routes/index.js";
+import { sessionMiddleware } from "./config/session.js";
 
 const app = express();
 
@@ -22,15 +23,10 @@ app.get("/api/v1/health/live", (_req, res) => {
 });
 
 app.get("/api/v1/health/ready", (_req, res) => {
-  const isDatabaseConnected =
-    mongoose.connection.readyState === 1;
+  const isDatabaseConnected = mongoose.connection.readyState === 1;
 
   if (!isDatabaseConnected) {
-    throw new AppError(
-      503,
-      "SERVICE_UNAVAILABLE",
-      "Database is not ready"
-    );
+    throw new AppError(503, "SERVICE_UNAVAILABLE", "Database is not ready");
   }
 
   res.status(200).json({
@@ -44,7 +40,7 @@ app.get("/api/v1/health/ready", (_req, res) => {
 });
 
 // Register future application routes here.
-app.use("/api/v1", apiRoutes);
+app.use("/api/v1", sessionMiddleware, apiRoutes);
 // Handle unmatched routes.
 app.use(notFound);
 

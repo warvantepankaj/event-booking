@@ -31,3 +31,25 @@ export type RegisterInput =
 
 export type RegisterRequest =
   z.infer<typeof registerSchema>;
+
+  export const loginSchema = z.object({
+  body: z.strictObject({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(254)
+      .email("Invalid email address"),
+
+    password: z
+      .string()
+      .min(1, "Password is required")
+      .max(128, "Password cannot exceed 128 characters"),
+  }),
+});
+
+export type LoginInput =
+  z.infer<typeof loginSchema>["body"];
+
+export type LoginRequest =
+  z.infer<typeof loginSchema>;
