@@ -12,6 +12,25 @@ const envSchema = z.object({
     .min(1)
     .max(65535)
     .default(5000),
+
+  MONGODB_URI: z
+    .string()
+    .trim()
+    .min(1, "MongoDB connection string is required")
+    .refine(
+      (uri) =>
+        uri.startsWith("mongodb://") ||
+        uri.startsWith("mongodb+srv://"),
+      "Invalid MongoDB connection string"
+    ),
+
+  MONGODB_DB_NAME: z
+    .string()
+    .min(1, "MongoDB database name is required")
+    .regex(
+      /^[a-zA-Z0-9_-]+$/,
+      "Invalid database name"
+    ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
