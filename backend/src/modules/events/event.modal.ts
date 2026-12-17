@@ -87,7 +87,8 @@ const eventSchema = new Schema<IEvent>(
     },
 
     createdBy: {
-      type: Schema.Types.ObjectId,
+      // type: Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },

@@ -1,9 +1,12 @@
 import express from "express";
 import mongoose from "mongoose";
+import eventRoutes from "./modules/events/event.routes.js";
 
 const app = express();
 
 app.use(express.json());
+
+app.use("/api", eventRoutes);
 
 app.get("/api/v1/health/live", (_req, res) => {
   res.status(200).json({

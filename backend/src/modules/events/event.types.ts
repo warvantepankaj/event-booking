@@ -47,8 +47,36 @@ export interface IEvent extends Document {
   updatedAt: Date;
 }
 
+//DTOs
+export interface CreateEventDTO {
+  title: string;
+  description: string;
+  category: EventCategory;
+  coverImageUrl?: string;
+  startAt: Date;
+  endAt: Date;
+  mode: EventMode;
+  venue?: string;
+  meetingUrl?: string;
+  priceInPaise: number;
+  status?: EventStatus;
+}
 
-//EVENT FILTERS AND PAGINATION OPTIONS
+export interface UpdateEventDTO {
+  title?: string;
+  description?: string;
+  category?: EventCategory;
+  coverImageUrl?: string;
+  startAt?: Date;
+  endAt?: Date;
+  mode?: EventMode;
+  venue?: string;
+  meetingUrl?: string;
+  priceInPaise?: number;
+  status?: EventStatus;
+}
+
+//FILTERS AND PAGINATION
 export interface EventFilters {
   category?: EventCategory;
   mode?: EventMode;
