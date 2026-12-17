@@ -1,5 +1,6 @@
 export const USER_ROLES = [
   "CUSTOMER",
+  "ORGANIZER",
   "ADMIN",
 ] as const;
 

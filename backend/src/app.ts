@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { AppError } from "./errors/AppError.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import apiRoutes from "./routes/index.js";
 
 const app = express();
 
@@ -43,7 +44,7 @@ app.get("/api/v1/health/ready", (_req, res) => {
 });
 
 // Register future application routes here.
-
+app.use("/api/v1", apiRoutes);
 // Handle unmatched routes.
 app.use(notFound);
 
