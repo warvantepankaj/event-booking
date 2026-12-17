@@ -1,11 +1,14 @@
 import { env } from "./config/env.js";
 import app from "./app.js";
 import { connectDB, disconnectDB } from "./config/database.js";
+import { User } from "./modules/users/user.model.js";
 
 const startServer = async (): Promise<void> => {
   try {
     await connectDB();
+    await User.init();
 
+    console.log("User model initialized");
     const server = app.listen(env.PORT, () => {
       console.log(`Environment: ${env.NODE_ENV}`);
       console.log(`Eventify backend running on port ${env.PORT}`);
