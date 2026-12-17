@@ -1,5 +1,9 @@
-import type { Request } from "express";
+import type { Request, Response } from "express";
 
+import { env } from "../config/env.js";
+import {
+  SESSION_COOKIE_NAME,
+} from "../config/session.js";
 export const regenerateSession = (
   req: Request
 ): Promise<void> => {
@@ -27,5 +31,31 @@ export const saveSession = (
 
       resolve();
     });
+  });
+};
+
+export const destroySession = (
+  req: Request
+): Promise<void> => {
+  return new Promise((resolve, reject) => {
+    req.session.destroy((error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve();
+    });
+  });
+};
+
+export const clearSessionCookie = (
+  res: Response
+): void => {
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
   });
 };

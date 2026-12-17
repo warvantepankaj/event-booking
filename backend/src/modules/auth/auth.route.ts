@@ -10,7 +10,16 @@ import {
 import {
   registerController,
   loginController,
+  logoutController,
 } from "./auth.controller.js";
+
+import {
+  authenticate,
+} from "../../middleware/authenticate.js";
+
+import {
+  authorize,
+} from "../../middleware/authorize.js";
 
 const router = Router();
 
@@ -24,6 +33,59 @@ router.post(
   "/login",
   validate(loginSchema),
   loginController
+);
+
+router.post(
+  "/logout",
+  logoutController
+);
+
+router.get(
+  "/test/protected",
+  authenticate,
+  (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "Protected route accessed",
+      data: req.user,
+    });
+  }
+);
+
+router.get(
+  "/test/customer",
+  authenticate,
+  authorize("CUSTOMER"),
+  (_req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "Customer access granted",
+    });
+  }
+);
+
+router.get(
+  "/test/organizer",
+  authenticate,
+  authorize("ORGANIZER", "ADMIN"),
+  (_req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "Organizer access granted",
+    });
+  }
+);
+
+router.get(
+  "/test/admin",
+  authenticate,
+  authorize("ADMIN"),
+  (_req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "Admin access granted",
+    });
+  }
 );
 
 export default router;
