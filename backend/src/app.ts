@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { validate } from "./middleware/validate.js";
 import express from "express";
 import mongoose from "mongoose";
 import { AppError } from "./errors/AppError.js";
@@ -43,7 +45,43 @@ app.get("/api/v1/health/ready", (_req, res) => {
 });
 
 // Register future application routes here.
+const testSchema = z.object({
+  body: z.strictObject({
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().toLowerCase(),
+    age: z.number().int().min(18).max(120),
+  }),
 
+  params: z.strictObject({
+    id: z.string().regex(
+      /^[a-fA-F0-9]{24}$/,
+      "Invalid ID"
+    ),
+  }),
+
+  query: z.strictObject({
+    page: z.string()
+      .regex(/^[1-9]\d*$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1).max(10000))
+      .default(1),
+  }),
+});
+
+app.post(
+  "/api/v1/test/validate/:id",
+  validate(testSchema),
+  (_req, res) => {
+    const data: z.infer<typeof testSchema> =
+      res.locals.validated;
+
+    res.status(200).json({
+      success: true,
+      message: "Validation successful",
+      data,
+    });
+  }
+);
 // Handle unmatched routes.
 app.use(notFound);
 
