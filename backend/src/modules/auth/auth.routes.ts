@@ -11,6 +11,7 @@ import {
   registerController,
   loginController,
   logoutController,
+  getCurrentUserController,
 } from "./auth.controller.js";
 
 import {
@@ -38,6 +39,12 @@ router.post(
 router.post(
   "/logout",
   logoutController
+);
+
+router.get(
+  "/me",
+  authenticate,
+  getCurrentUserController
 );
 
 router.get(

@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { AppError } from "../../errors/AppError.js";
 
 import { registerUser, loginUser } from "./auth.service.js";
 
@@ -48,14 +49,37 @@ export const loginController: RequestHandler = async (
   });
 };
 
-export const logoutController: RequestHandler =
-  async (req, res): Promise<void> => {
-    await destroySession(req);
+export const logoutController: RequestHandler = async (
+  req,
+  res,
+): Promise<void> => {
+  await destroySession(req);
 
-    clearSessionCookie(res);
+  clearSessionCookie(res);
 
-    res.status(200).json({
-      success: true,
-      message: "Logout successful",
-    });
-  };
+  res.status(200).json({
+    success: true,
+    message: "Logout successful",
+  });
+};
+
+export const getCurrentUserController: RequestHandler = (req, res): void => {
+  if (!req.user) {
+    throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
+  }
+
+  const { id, name, email, role } = req.user;
+
+  res.set("Cache-Control", "no-store");
+
+  res.status(200).json({
+    success: true,
+    message: "Authenticated user retrieved successfully",
+    data: {
+      id,
+      name,
+      email,
+      role,
+    },
+  });
+};
