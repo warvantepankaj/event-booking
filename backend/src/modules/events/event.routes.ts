@@ -5,8 +5,8 @@ import EventController from "./event.controller.js";
 
 // These middleware files/functions need to be provided
 // by your authentication module.
-import { authenticateUser } from "../../middleware/auth.middleware.js";
-import { authorizeHost } from "../../middleware/authorize.middleware.js";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
 
 const router = Router();
 // ==========================================
@@ -15,29 +15,29 @@ const router = Router();
 
 router.post(
   "/host/events",
-  authenticateUser,
-  authorizeHost,
+  authenticate,
+  authorize("ORGANIZER"),
   EventController.createEvent
 );
 
 router.get(
   "/host/events",
-  authenticateUser,
-  authorizeHost,
+  authenticate,
+  authorize("ORGANIZER"),
   EventController.getHostEvents
 );
 
 router.patch(
   "/host/events/:id",
-  authenticateUser,
-  authorizeHost,
+  authenticate,
+  authorize("ORGANIZER"),
   EventController.updateEvent
 );
 
 router.delete(
   "/host/events/:id",
-  authenticateUser,
-  authorizeHost,
+  authenticate,
+  authorize("ORGANIZER"),
   EventController.deleteEvent
 );
 
@@ -48,7 +48,7 @@ router.delete(
 
 router.get(
   "/events",
-  authenticateUser,
+  authenticate,
   EventController.getAllPublishedEvents
 );
 
