@@ -15,14 +15,7 @@ import type {
   PaginationOptions,
 } from "./event.types.js";
 
-import {
-  validateEventDates,
-  validateEventMode,
-  validateEventPrice,
-  validateEventId,
-  validatePagination,
-  validateEventFilters,
-} from "./event.validation.js";
+import { AppError } from "../../errors/AppError.js";
 
 class EventService {
 
@@ -31,16 +24,6 @@ class EventService {
     hostId: Types.ObjectId,
     data: CreateEventDTO
   ) {
-    validateEventDates(data.startAt, data.endAt);
-
-    validateEventMode(
-      data.mode,
-      data.venue,
-      data.meetingUrl
-    );
-
-    validateEventPrice(data.priceInPaise);
-
     return await EventRepository.create({
       ...data,
       startAt: new Date(data.startAt),
@@ -55,8 +38,6 @@ class EventService {
     hostId: Types.ObjectId,
     pagination: PaginationOptions
   ) {
-    validatePagination(pagination);
-
     const { page, limit } = pagination;
 
     const [events, total] = await Promise.all([
@@ -81,15 +62,17 @@ class EventService {
     hostId: Types.ObjectId,
     data: UpdateEventDTO
   ) {
-    validateEventId(eventId);
-
     const existingEvent = await EventRepository.findByIdAndHost(
       eventId,
       hostId
     );
 
     if (!existingEvent) {
-      throw new Error("Event not found");
+      throw new AppError(
+        404,
+        "EVENT_NOT_FOUND",
+        "Event not found"
+      );
     }
 
     // Calculate final event values
@@ -109,29 +92,48 @@ class EventService {
       data.meetingUrl ?? existingEvent.meetingUrl;
 
     // Validate final event state
-    validateEventDates(finalStartAt, finalEndAt);
+    if (
+      isNaN(finalStartAt.getTime()) ||
+      isNaN(finalEndAt.getTime()) ||
+      finalEndAt <= finalStartAt
+    ) {
+      throw new AppError(
+        400,
+        "INVALID_EVENT_DATES",
+        "End time must be after start time"
+      );
+    }
 
-    validateEventMode(
-      finalMode,
-      finalVenue,
-      finalMeetingUrl
-    );
+    if (
+      finalMode === EventMode.OFFLINE &&
+      !finalVenue?.trim()
+    ) {
+      throw new AppError(
+        400,
+        "VENUE_REQUIRED",
+        "Venue is required for offline events"
+      );
+    }
 
-    if (data.priceInPaise !== undefined) {
-      validateEventPrice(data.priceInPaise);
+    if (
+      finalMode === EventMode.ONLINE &&
+      !finalMeetingUrl?.trim()
+    ) {
+      throw new AppError(
+        400,
+        "MEETING_URL_REQUIRED",
+        "Meeting URL is required for online events"
+      );
     }
 
     // Prepare update data
     const updateData: UpdateEventDTO = { ...data };
-    const unsetFields: string[] = [];
 
     // Remove fields not applicable to selected mode
     if (finalMode === EventMode.ONLINE) {
       delete updateData.venue;
-      unsetFields.push("venue");
     } else {
       delete updateData.meetingUrl;
-      unsetFields.push("meetingUrl");
     }
 
     // Convert date strings to Date objects
@@ -155,15 +157,17 @@ class EventService {
     eventId: string,
     hostId: Types.ObjectId
   ) {
-    validateEventId(eventId);
-
     const deletedEvent = await EventRepository.deleteByIdAndHost(
       eventId,
       hostId
     );
 
     if (!deletedEvent) {
-      throw new Error("Event not found");
+      throw new AppError(
+        404,
+        "EVENT_NOT_FOUND",
+        "Event not found"
+      );
     }
 
     return deletedEvent;
@@ -174,9 +178,6 @@ class EventService {
     filters: EventFilters,
     pagination: PaginationOptions
   ) {
-    validatePagination(pagination);
-    validateEventFilters(filters);
-
     const { page, limit } = pagination;
 
     const [events, total] = await Promise.all([

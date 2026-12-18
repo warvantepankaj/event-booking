@@ -1,146 +1,267 @@
 
-import mongoose from "mongoose";
+import { z } from "zod";
 
-import { EventMode, EventCategory } from "./event.types.js";
-import type {
-  EventFilters,
-  PaginationOptions,
+import {
+  EventCategory,
+  EventMode,
+  EventStatus,
 } from "./event.types.js";
 
-// Validate event dates
-export const validateEventDates = (
-  startAt: Date | string,
-  endAt: Date | string
-): void => {
-  const start = new Date(startAt);
-  const end = new Date(endAt);
+// ==========================================
+// Common schemas
+// ==========================================
 
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-    throw new Error("Invalid event dates");
-  }
+const eventIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, "Invalid event ID");
 
-  if (end <= start) {
-    throw new Error("End time must be after start time");
-  }
-};
+const priceSchema = z
+  .number()
+  .int("Price must be an integer")
+  .min(0, "Price cannot be negative")
+  .max(Number.MAX_SAFE_INTEGER, "Price exceeds the safe integer limit");
 
-// Validate online/offline event details
-export const validateEventMode = (
-  mode: EventMode,
-  venue?: string,
-  meetingUrl?: string
-): void => {
-  if (!Object.values(EventMode).includes(mode)) {
-    throw new Error("Invalid event mode");
-  }
+const dateSchema = z.coerce.date();
 
-  if (mode === EventMode.OFFLINE && !venue?.trim()) {
-    throw new Error("Venue is required for offline events");
-  }
+const meetingUrlSchema = z
+  .string()
+  .trim()
+  .url("Invalid meeting URL")
+  .refine(
+    (value) => ["http:", "https:"].includes(new URL(value).protocol),
+    "Meeting URL must use HTTP or HTTPS"
+  );
 
-  if (mode === EventMode.ONLINE) {
-    if (!meetingUrl?.trim()) {
-      throw new Error("Meeting URL is required for online events");
+// ==========================================
+// Create Event Schema
+// ==========================================
+
+export const createEventSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3, "Title must contain at least 3 characters")
+      .max(150, "Title cannot exceed 150 characters"),
+
+    description: z
+      .string()
+      .trim()
+      .min(10, "Description must contain at least 10 characters")
+      .max(5000, "Description cannot exceed 5000 characters"),
+
+    category: z.nativeEnum(EventCategory),
+
+    coverImageUrl: z
+      .string()
+      .trim()
+      .url("Invalid cover image URL")
+      .optional(),
+
+    startAt: dateSchema,
+
+    endAt: dateSchema,
+
+    mode: z.nativeEnum(EventMode),
+
+    venue: z
+      .string()
+      .trim()
+      .min(1, "Venue cannot be empty")
+      .max(300, "Venue cannot exceed 300 characters")
+      .optional(),
+
+    meetingUrl: meetingUrlSchema.optional(),
+
+    priceInPaise: priceSchema,
+
+    status: z.nativeEnum(EventStatus).optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Validate event dates
+    if (data.endAt <= data.startAt) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endAt"],
+        message: "End time must be after start time",
+      });
     }
 
-    try {
-      const url = new URL(meetingUrl);
-
-      if (!["http:", "https:"].includes(url.protocol)) {
-        throw new Error();
-      }
-    } catch {
-      throw new Error("Invalid meeting URL");
-    }
-  }
-};
-
-// Validate event price
-export const validateEventPrice = (priceInPaise: number): void => {
-  if (
-    !Number.isSafeInteger(priceInPaise) ||
-    priceInPaise < 0
-  ) {
-    throw new Error("Price must be a non-negative safe integer");
-  }
-};
-
-// Validate MongoDB ObjectId
-export const validateEventId = (eventId: string): void => {
-  if (!mongoose.Types.ObjectId.isValid(eventId)) {
-    throw new Error("Invalid event ID");
-  }
-};
-
-// Validate pagination
-export const validatePagination = (
-  pagination: PaginationOptions
-): void => {
-  const { page, limit } = pagination;
-
-  if (!Number.isInteger(page) || page < 1) {
-    throw new Error("Page must be a positive integer");
-  }
-
-  if (!Number.isInteger(limit) || limit < 1 || limit > 10) {
-    throw new Error("Limit must be between 1 and 10");
-  }
-};
-
-// Validate event filters
-export const validateEventFilters = (
-  filters: EventFilters
-): void => {
-  if (
-    filters.category &&
-    !Object.values(EventCategory).includes(filters.category)
-  ) {
-    throw new Error("Invalid event category");
-  }
-
-  if (
-    filters.mode &&
-    !Object.values(EventMode).includes(filters.mode)
-  ) {
-    throw new Error("Invalid event mode");
-  }
-
-  if (
-    filters.minPrice !== undefined &&
-    (!Number.isSafeInteger(filters.minPrice) || filters.minPrice < 0)
-  ) {
-    throw new Error("Invalid minimum price");
-  }
-
-  if (
-    filters.maxPrice !== undefined &&
-    (!Number.isSafeInteger(filters.maxPrice) || filters.maxPrice < 0)
-  ) {
-    throw new Error("Invalid maximum price");
-  }
-
-  if (
-    filters.minPrice !== undefined &&
-    filters.maxPrice !== undefined &&
-    filters.minPrice > filters.maxPrice
-  ) {
-    throw new Error("Minimum price cannot exceed maximum price");
-  }
-
-  if (filters.startDate || filters.endDate) {
-    const start = filters.startDate;
-    const end = filters.endDate;
-
-    if (start && isNaN(start.getTime())) {
-      throw new Error("Invalid start date filter");
+    // Validate mode-specific fields
+    if (data.mode === EventMode.OFFLINE && !data.venue) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["venue"],
+        message: "Venue is required for offline events",
+      });
     }
 
-    if (end && isNaN(end.getTime())) {
-      throw new Error("Invalid end date filter");
+    if (data.mode === EventMode.ONLINE && !data.meetingUrl) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["meetingUrl"],
+        message: "Meeting URL is required for online events",
+      });
+    }
+  });
+
+// ==========================================
+// Update Event Schema
+// ==========================================
+
+export const updateEventSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3)
+      .max(150)
+      .optional(),
+
+    description: z
+      .string()
+      .trim()
+      .min(10)
+      .max(5000)
+      .optional(),
+
+    category: z.nativeEnum(EventCategory).optional(),
+
+    coverImageUrl: z
+      .string()
+      .trim()
+      .url("Invalid cover image URL")
+      .optional(),
+
+    startAt: dateSchema.optional(),
+
+    endAt: dateSchema.optional(),
+
+    mode: z.nativeEnum(EventMode).optional(),
+
+    venue: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional(),
+
+    meetingUrl: meetingUrlSchema.optional(),
+
+    priceInPaise: priceSchema.optional(),
+
+    status: z.nativeEnum(EventStatus).optional(),
+  })
+  .strict()
+  .refine(
+    (data) => Object.keys(data).length > 0,
+    {
+      message: "At least one field must be provided for update",
+    }
+  )
+  .superRefine((data, ctx) => {
+    if (
+      data.startAt &&
+      data.endAt &&
+      data.endAt <= data.startAt
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endAt"],
+        message: "End time must be after start time",
+      });
     }
 
-    if (start && end && start > end) {
-      throw new Error("Start date cannot be after end date");
+    // Validate mode-specific fields when supplied together
+    if (data.mode === EventMode.OFFLINE && data.meetingUrl) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["meetingUrl"],
+        message: "Meeting URL is not applicable to offline events",
+      });
     }
+
+    if (data.mode === EventMode.ONLINE && data.venue) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["venue"],
+        message: "Venue is not applicable to online events",
+      });
+    }
+  });
+
+// ==========================================
+// Event ID Schema
+// ==========================================
+
+export const eventIdParamSchema = z.object({
+  id: eventIdSchema,
+});
+
+// ==========================================
+// Pagination Schema
+// ==========================================
+
+export const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int().min(1).max(10).default(10),
+});
+
+// ==========================================
+// Event Filters Schema
+// ==========================================
+
+export const eventFiltersSchema = z.object({
+  category: z.nativeEnum(EventCategory).optional(),
+
+  mode: z.nativeEnum(EventMode).optional(),
+
+  startDate: dateSchema.optional(),
+
+  endDate: dateSchema.optional(),
+
+  minPrice: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+
+  maxPrice: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+
+  search: z.string().trim().optional(),
+}).superRefine((data, ctx) => {
+  if (
+    data.minPrice !== undefined &&
+    data.maxPrice !== undefined &&
+    data.minPrice > data.maxPrice
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["maxPrice"],
+      message: "Maximum price must be greater than or equal to minimum price",
+    });
   }
-};
+
+  if (
+    data.startDate &&
+    data.endDate &&
+    data.startDate > data.endDate
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["endDate"],
+      message: "End date cannot be before start date",
+    });
+  }
+});
+
+// ==========================================
+// Inferred Types
+// ==========================================
+
+export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+
+export type EventIdParams = z.infer<typeof eventIdParamSchema>;
+
+export type PaginationInput = z.infer<typeof paginationSchema>;
+
+export type EventFiltersInput = z.infer<typeof eventFiltersSchema>;

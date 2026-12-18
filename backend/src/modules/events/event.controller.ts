@@ -17,17 +17,12 @@ import {
 } from "./event.types.js";
 
 // Get authenticated host ID
-// const getHostId = (req: Request): mongoose.Types.ObjectId => {
-//   if (!req.user?.id) {
-//     throw new Error("User authentication required");
-//   }
+const getHostId = (req: Request): mongoose.Types.ObjectId => {
+  if (!req.user?.id) {
+    throw new Error("User authentication required");
+  }
 
-//     return new mongoose.Types.ObjectId(req.user.id);
-// };
-const getHostId = (): mongoose.Types.ObjectId => {
-  return new mongoose.Types.ObjectId(
-    "675a12345678901234567890"
-  );
+    return new mongoose.Types.ObjectId(req.user.id);
 };
 
 class EventController {
@@ -39,8 +34,7 @@ class EventController {
     next: NextFunction
   ) {
     try {
-     //const hostId = getHostId(req);
-     const hostId = getHostId();
+     const hostId = getHostId(req);
 
       const eventData = req.body as CreateEventDTO;
 
@@ -67,8 +61,8 @@ class EventController {
     next: NextFunction
   ) {
     try {
-    //   const hostId = getHostId(req);
-    const hostId = getHostId();
+     const hostId = getHostId(req);
+
 
       const pagination: PaginationOptions = {
         page: Number(req.query.page) || 1,
@@ -99,8 +93,7 @@ class EventController {
     next: NextFunction
   ) {
     try {
-    //   const hostId = getHostId(req);
-    const hostId = getHostId();
+     const hostId = getHostId(req);
 
       const eventData = req.body as UpdateEventDTO;
 
@@ -128,8 +121,7 @@ class EventController {
     next: NextFunction
   ) {
     try {
-    //   const hostId = getHostId(req);
-    const hostId = getHostId();
+      const hostId = getHostId(req);
 
       await EventService.deleteEvent(
         String(req.params.id),
