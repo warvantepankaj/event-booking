@@ -1,5 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
+import { helmetMiddleware } from "./config/helmet.js";
+import { corsMiddleware } from "./config/cors.js";
 import eventRoutes from "./modules/events/event.routes.js";
 import { AppError } from "./errors/AppError.js";
 import { notFound } from "./middleware/notFound.js";
@@ -8,6 +10,10 @@ import apiRoutes from "./routes/index.js";
 import { sessionMiddleware } from "./config/session.js";
 
 const app = express();
+
+// Security middleware
+app.use(helmetMiddleware);
+app.use(corsMiddleware);
 
 app.disable("x-powered-by");
 
@@ -42,8 +48,9 @@ app.get("/api/v1/health/ready", (_req, res) => {
   });
 });
 
-// Register future application routes here.
+//application routes
 app.use("/api/v1", sessionMiddleware, apiRoutes);
+
 // Handle unmatched routes.
 app.use(notFound);
 
