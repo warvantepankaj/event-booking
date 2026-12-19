@@ -7,6 +7,7 @@ import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import apiRoutes from "./routes/index.js";
 import { sessionMiddleware } from "./config/session.js";
+import { csrfProtection } from "./middleware/csrf.middleware.js";
 
 const app = express();
 
@@ -17,8 +18,6 @@ app.use(corsMiddleware);
 app.disable("x-powered-by");
 
 app.use(express.json({ limit: "100kb" }));
-
-
 
 app.get("/api/v1/health/live", (_req, res) => {
   res.status(200).json({
@@ -48,8 +47,8 @@ app.get("/api/v1/health/ready", (_req, res) => {
 });
 
 //application routes
-app.use("/api/v1", sessionMiddleware, apiRoutes);
-
+// Application routes
+app.use("/api/v1", sessionMiddleware, csrfProtection, apiRoutes);
 // Handle unmatched routes.
 app.use(notFound);
 
