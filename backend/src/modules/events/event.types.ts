@@ -1,7 +1,6 @@
+import type { Types } from "mongoose";
 
-import { Document, Types } from "mongoose";
-
-//EVENT ENUMS
+// Event enums
 export enum EventCategory {
   TECHNICAL = "TECHNICAL",
   CULTURAL = "CULTURAL",
@@ -23,8 +22,8 @@ export enum EventStatus {
   ARCHIVED = "ARCHIVED",
 }
 
-//EVENT INTERFACE
-export interface IEvent extends Document {
+// Event interface
+export interface IEvent {
   title: string;
   description: string;
   category: EventCategory;
@@ -47,46 +46,42 @@ export interface IEvent extends Document {
   updatedAt: Date;
 }
 
-//DTOs
+// Create event DTO
 export interface CreateEventDTO {
   title: string;
   description: string;
   category: EventCategory;
   coverImageUrl?: string;
+
   startAt: Date;
   endAt: Date;
+
   mode: EventMode;
   venue?: string;
   meetingUrl?: string;
+
   priceInPaise: number;
   status?: EventStatus;
 }
 
-export interface UpdateEventDTO {
-  title?: string;
-  description?: string;
-  category?: EventCategory;
-  coverImageUrl?: string;
-  startAt?: Date;
-  endAt?: Date;
-  mode?: EventMode;
-  venue?: string;
-  meetingUrl?: string;
-  priceInPaise?: number;
-  status?: EventStatus;
-}
+// Update event DTO
+export type UpdateEventDTO = Partial<CreateEventDTO>;
 
-//FILTERS AND PAGINATION
+// Event filters
 export interface EventFilters {
   category?: EventCategory;
   mode?: EventMode;
+
   startDate?: Date;
   endDate?: Date;
+
   minPrice?: number;
   maxPrice?: number;
+
   search?: string;
 }
 
+// Pagination
 export interface PaginationOptions {
   page: number;
   limit: number;

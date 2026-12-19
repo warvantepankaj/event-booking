@@ -1,5 +1,6 @@
+import type { Types } from "mongoose";
 
-import { Types } from "mongoose";
+import { AppError } from "../../errors/AppError.js";
 
 import EventRepository from "./event.repositry.js";
 
@@ -15,186 +16,209 @@ import type {
   PaginationOptions,
 } from "./event.types.js";
 
-import { AppError } from "../../errors/AppError.js";
-
-class EventService {
-
-  // Create event
-  async createEvent(
-    hostId: Types.ObjectId,
-    data: CreateEventDTO
+// Validate event dates and mode
+const validateEventDetails = (
+  startAt: Date,
+  endAt: Date,
+  mode: EventMode,
+  venue?: string,
+  meetingUrl?: string
+): void => {
+  if (
+    Number.isNaN(startAt.getTime()) ||
+    Number.isNaN(endAt.getTime()) ||
+    endAt <= startAt
   ) {
-    return await EventRepository.create({
-      ...data,
-      startAt: new Date(data.startAt),
-      endAt: new Date(data.endAt),
-      createdBy: hostId,
-      status: data.status ?? EventStatus.DRAFT,
-    });
+    throw new AppError(
+      400,
+      "INVALID_EVENT_DATES",
+      "End time must be after start time"
+    );
   }
 
-  // Get all events created by host
-  async getHostEvents(
-    hostId: Types.ObjectId,
-    pagination: PaginationOptions
-  ) {
-    const { page, limit } = pagination;
-
-    const [events, total] = await Promise.all([
-      EventRepository.findByHost(hostId, pagination),
-      EventRepository.countByHost(hostId),
-    ]);
-
-    return {
-      events,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+  if (mode === EventMode.OFFLINE && !venue?.trim()) {
+    throw new AppError(
+      400,
+      "VENUE_REQUIRED",
+      "Venue is required for offline events"
+    );
   }
 
-  // Update event
-  async updateEvent(
-    eventId: string,
-    hostId: Types.ObjectId,
-    data: UpdateEventDTO
-  ) {
-    const existingEvent = await EventRepository.findByIdAndHost(
+  if (mode === EventMode.ONLINE && !meetingUrl?.trim()) {
+    throw new AppError(
+      400,
+      "MEETING_URL_REQUIRED",
+      "Meeting URL is required for online events"
+    );
+  }
+};
+
+// Prepare pagination response
+const getPagination = (
+  pagination: PaginationOptions,
+  total: number
+) => {
+  const { page, limit } = pagination;
+
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+};
+
+// Create event
+export const createEvent = async (
+  hostId: Types.ObjectId,
+  data: CreateEventDTO
+) => {
+  validateEventDetails(
+    data.startAt,
+    data.endAt,
+    data.mode,
+    data.venue,
+    data.meetingUrl
+  );
+
+  const eventData = { ...data };
+
+  if (data.mode === EventMode.ONLINE) {
+    delete eventData.venue;
+  } else {
+    delete eventData.meetingUrl;
+  }
+
+  return EventRepository.create({
+    ...eventData,
+    createdBy: hostId,
+    status: data.status ?? EventStatus.DRAFT,
+  });
+};
+
+// Get host's own events
+export const getHostEvents = async (
+  hostId: Types.ObjectId,
+  pagination: PaginationOptions
+) => {
+  const [events, total] = await Promise.all([
+    EventRepository.findByHost(hostId, pagination),
+    EventRepository.countByHost(hostId),
+  ]);
+
+  return {
+    events,
+    pagination: getPagination(pagination, total),
+  };
+};
+
+// Update event
+export const updateEvent = async (
+  eventId: string,
+  hostId: Types.ObjectId,
+  data: UpdateEventDTO
+) => {
+  const existingEvent =
+    await EventRepository.findByIdAndHost(
       eventId,
       hostId
     );
 
-    if (!existingEvent) {
-      throw new AppError(
-        404,
-        "EVENT_NOT_FOUND",
-        "Event not found"
-      );
-    }
+  if (!existingEvent) {
+    throw new AppError(
+      404,
+      "EVENT_NOT_FOUND",
+      "Event not found"
+    );
+  }
 
-    // Calculate final event values
-    const finalStartAt = data.startAt !== undefined
-      ? new Date(data.startAt)
-      : existingEvent.startAt;
+  const startAt = data.startAt ?? existingEvent.startAt;
 
-    const finalEndAt = data.endAt !== undefined
-      ? new Date(data.endAt)
-      : existingEvent.endAt;
+  const endAt = data.endAt ?? existingEvent.endAt;
 
-    const finalMode = data.mode ?? existingEvent.mode;
+  const mode = data.mode ?? existingEvent.mode;
 
-    const finalVenue = data.venue ?? existingEvent.venue;
+  const modeChanged = mode !== existingEvent.mode;
 
-    const finalMeetingUrl =
-      data.meetingUrl ?? existingEvent.meetingUrl;
+  const venue = data.venue ??
+    (modeChanged ? undefined : existingEvent.venue);
 
-    // Validate final event state
-    if (
-      isNaN(finalStartAt.getTime()) ||
-      isNaN(finalEndAt.getTime()) ||
-      finalEndAt <= finalStartAt
-    ) {
-      throw new AppError(
-        400,
-        "INVALID_EVENT_DATES",
-        "End time must be after start time"
-      );
-    }
+  const meetingUrl = data.meetingUrl ??
+    (modeChanged ? undefined : existingEvent.meetingUrl);
 
-    if (
-      finalMode === EventMode.OFFLINE &&
-      !finalVenue?.trim()
-    ) {
-      throw new AppError(
-        400,
-        "VENUE_REQUIRED",
-        "Venue is required for offline events"
-      );
-    }
+  validateEventDetails(
+    startAt,
+    endAt,
+    mode,
+    venue,
+    meetingUrl
+  );
 
-    if (
-      finalMode === EventMode.ONLINE &&
-      !finalMeetingUrl?.trim()
-    ) {
-      throw new AppError(
-        400,
-        "MEETING_URL_REQUIRED",
-        "Meeting URL is required for online events"
-      );
-    }
+  const updateData = { ...data };
 
-    // Prepare update data
-    const updateData: UpdateEventDTO = { ...data };
+  if (mode === EventMode.ONLINE) {
+    delete updateData.venue;
+  } else {
+    delete updateData.meetingUrl;
+  }
 
-    // Remove fields not applicable to selected mode
-    if (finalMode === EventMode.ONLINE) {
-      delete updateData.venue;
-    } else {
-      delete updateData.meetingUrl;
-    }
-
-    // Convert date strings to Date objects
-    if (updateData.startAt !== undefined) {
-      updateData.startAt = finalStartAt;
-    }
-
-    if (updateData.endAt !== undefined) {
-      updateData.endAt = finalEndAt;
-    }
-
-    return await EventRepository.updateByIdAndHost(
+  const updatedEvent =
+    await EventRepository.updateByIdAndHost(
       eventId,
       hostId,
-      updateData
+      updateData,
+      mode,
+      existingEvent.updatedAt
+    );
+
+  if (!updatedEvent) {
+    throw new AppError(
+      409,
+      "EVENT_UPDATE_CONFLICT",
+      "Event was modified or deleted. Please refresh and try again"
     );
   }
 
-  // Delete event
-  async deleteEvent(
-    eventId: string,
-    hostId: Types.ObjectId
-  ) {
-    const deletedEvent = await EventRepository.deleteByIdAndHost(
+  return updatedEvent;
+};
+
+// Delete event
+export const deleteEvent = async (
+  eventId: string,
+  hostId: Types.ObjectId
+) => {
+  const deletedEvent =
+    await EventRepository.deleteByIdAndHost(
       eventId,
       hostId
     );
 
-    if (!deletedEvent) {
-      throw new AppError(
-        404,
-        "EVENT_NOT_FOUND",
-        "Event not found"
-      );
-    }
-
-    return deletedEvent;
+  if (!deletedEvent) {
+    throw new AppError(
+      404,
+      "EVENT_NOT_FOUND",
+      "Event not found"
+    );
   }
 
-  // Get all published events with filters and pagination
-  async getAllPublishedEvents(
-    filters: EventFilters,
-    pagination: PaginationOptions
-  ) {
-    const { page, limit } = pagination;
+  return deletedEvent;
+};
 
-    const [events, total] = await Promise.all([
-      EventRepository.findPublishedEvents(filters, pagination),
-      EventRepository.countPublishedEvents(filters),
-    ]);
+// Get all published events
+export const getAllPublishedEvents = async (
+  filters: EventFilters,
+  pagination: PaginationOptions
+) => {
+  const [events, total] = await Promise.all([
+    EventRepository.findPublishedEvents(
+      filters,
+      pagination
+    ),
+    EventRepository.countPublishedEvents(filters),
+  ]);
 
-    return {
-      events,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
-  }
-}
-
-export default new EventService();
+  return {
+    events,
+    pagination: getPagination(pagination, total),
+  };
+};
