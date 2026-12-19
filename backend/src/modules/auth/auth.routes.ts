@@ -21,17 +21,23 @@ import {
 import {
   authorize,
 } from "../../middleware/authorize.js";
+import {
+  loginRateLimiter,
+  registerRateLimiter,
+} from "../../middleware/rateLimit.middleware.js";
 
 const router = Router();
 
 router.post(
   "/register",
+  registerRateLimiter,
   validate(registerSchema),
   registerController
 );
 
 router.post(
   "/login",
+  loginRateLimiter,
   validate(loginSchema),
   loginController
 );
