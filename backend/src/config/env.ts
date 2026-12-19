@@ -38,6 +38,23 @@ const envSchema = z.object({
     .positive()
     .default(604800000),
 
+  CLIENT_ORIGIN: z
+  .string()
+  .trim()
+  .url()
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+
+      return (
+        ["http:", "https:"].includes(url.protocol) &&
+        url.origin === value
+      );
+    } catch {
+      return false;
+    }
+  }, "CLIENT_ORIGIN must be a valid HTTP or HTTPS origin"),
+
 }).refine(
   (data) =>
     data.SESSION_IDLE_TTL_MS <=
