@@ -10,9 +10,8 @@ export enum BookingType {
   PAID = "PAID",
 }
 
-export enum BookingCurrency {
-  INR = "INR",
-}
+export { Currency as BookingCurrency }
+  from "../../constants/currency.js";
 
 export interface CreateBookingDTO {
   eventId: string;
