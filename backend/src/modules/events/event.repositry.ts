@@ -67,6 +67,12 @@ class EventRepository {
       _id: eventId,
       createdBy: hostId,
       updatedAt,
+
+      ...(data.capacity !== undefined && {
+        reservedSeats: {
+          $lte: data.capacity,
+        },
+      }),
     },
     {
       $set: data,
@@ -81,14 +87,15 @@ class EventRepository {
 
   // Delete an event belonging to a particular host
   async deleteByIdAndHost(
-    eventId: string,
-    hostId: Types.ObjectId
-  ) {
-    return await Event.findOneAndDelete({
-      _id: eventId,
-      createdBy: hostId,
-    });
-  }
+  eventId: string,
+  hostId: Types.ObjectId
+) {
+  return Event.findOneAndDelete({
+    _id: eventId,
+    createdBy: hostId,
+    reservedSeats: 0,
+  });
+}
 
   // Private method to build query for published events based on filters
   private buildPublicQuery(filters: EventFilters) {

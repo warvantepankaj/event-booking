@@ -16,6 +16,7 @@ import {
 
 export const authenticate: RequestHandler =
   async (req, res, next): Promise<void> => {
+    
     const userId = req.session?.userId;
 
     const authenticatedAt =

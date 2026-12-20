@@ -1,40 +1,43 @@
 import { z } from "zod";
 
-import {
-  EventCategory,
-  EventMode,
-  EventStatus,
-} from "./event.types.js";
+import { EventCategory, EventMode, EventStatus } from "./event.types.js";
 
 // Common event fields
-const eventSchema = z.object({
-  title: z.string().trim().min(3).max(150),
+const eventSchema = z
+  .object({
+    title: z.string().trim().min(3).max(150),
 
-  description: z.string().trim().min(10).max(5000),
+    description: z.string().trim().min(10).max(5000),
 
-  category: z.nativeEnum(EventCategory),
+    category: z.nativeEnum(EventCategory),
 
-  coverImageUrl: z.string().trim().url().optional(),
+    coverImageUrl: z.string().trim().url().optional(),
 
-  startAt: z.string().pipe(z.coerce.date()),
+    startAt: z.string().pipe(z.coerce.date()),
 
-  endAt: z.string().pipe(z.coerce.date()),
+    endAt: z.string().pipe(z.coerce.date()),
 
-  mode: z.nativeEnum(EventMode),
+    mode: z.nativeEnum(EventMode),
 
-  venue: z.string().trim().min(1).max(300).optional(),
+    venue: z.string().trim().min(1).max(300).optional(),
 
-  meetingUrl: z
-    .string()
-    .trim()
-    .url()
-    .regex(/^https?:\/\//i, "Invalid meeting URL")
-    .optional(),
+    meetingUrl: z
+      .string()
+      .trim()
+      .url()
+      .regex(/^https?:\/\//i, "Invalid meeting URL")
+      .optional(),
 
-  priceInPaise: z.number().int().nonnegative().safe(),
+    priceInPaise: z.number().int().nonnegative().safe(),
+    capacity: z
+      .number()
+      .int("Capacity must be an integer")
+      .min(1, "Capacity must be at least 1")
+      .safe(),
 
-  status: z.nativeEnum(EventStatus).optional(),
-}).strict();
+    status: z.nativeEnum(EventStatus).optional(),
+  })
+  .strict();
 
 // Event ID
 const eventIdSchema = z.object({
@@ -51,39 +54,27 @@ const paginationSchema = z.object({
 // Create event
 export const createEventSchema = z.object({
   body: eventSchema
-    .refine(
-      (data) => data.endAt > data.startAt,
-      {
-        message: "End time must be after start time",
-        path: ["endAt"],
-      }
-    )
-    .refine(
-      (data) => data.mode !== EventMode.OFFLINE || !!data.venue,
-      {
-        message: "Venue is required for offline events",
-        path: ["venue"],
-      }
-    )
-    .refine(
-      (data) => data.mode !== EventMode.ONLINE || !!data.meetingUrl,
-      {
-        message: "Meeting URL is required for online events",
-        path: ["meetingUrl"],
-      }
-    ),
+    .refine((data) => data.endAt > data.startAt, {
+      message: "End time must be after start time",
+      path: ["endAt"],
+    })
+    .refine((data) => data.mode !== EventMode.OFFLINE || !!data.venue, {
+      message: "Venue is required for offline events",
+      path: ["venue"],
+    })
+    .refine((data) => data.mode !== EventMode.ONLINE || !!data.meetingUrl, {
+      message: "Meeting URL is required for online events",
+      path: ["meetingUrl"],
+    }),
 });
 
 // Update event
 export const updateEventSchema = z.object({
   params: eventIdSchema,
 
-  body: eventSchema.partial().refine(
-    (data) => Object.keys(data).length > 0,
-    {
-      message: "At least one field must be provided",
-    }
-  ),
+  body: eventSchema.partial().refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  }),
 });
 
 // Delete event
@@ -122,32 +113,27 @@ export const getAllPublishedEventsSchema = z.object({
       {
         message: "Minimum price cannot exceed maximum price",
         path: ["maxPrice"],
-      }
+      },
     )
     .refine(
       (data) =>
-        !data.startDate ||
-        !data.endDate ||
-        data.startDate <= data.endDate,
+        !data.startDate || !data.endDate || data.startDate <= data.endDate,
       {
         message: "Invalid date range",
         path: ["endDate"],
-      }
+      },
     ),
 });
 
 // Request types
-export type CreateEventRequest =
-  z.infer<typeof createEventSchema>;
+export type CreateEventRequest = z.infer<typeof createEventSchema>;
 
-export type UpdateEventRequest =
-  z.infer<typeof updateEventSchema>;
+export type UpdateEventRequest = z.infer<typeof updateEventSchema>;
 
-export type DeleteEventRequest =
-  z.infer<typeof deleteEventSchema>;
+export type DeleteEventRequest = z.infer<typeof deleteEventSchema>;
 
-export type GetHostEventsRequest =
-  z.infer<typeof getHostEventsSchema>;
+export type GetHostEventsRequest = z.infer<typeof getHostEventsSchema>;
 
-export type GetAllPublishedEventsRequest =
-  z.infer<typeof getAllPublishedEventsSchema>;
+export type GetAllPublishedEventsRequest = z.infer<
+  typeof getAllPublishedEventsSchema
+>;

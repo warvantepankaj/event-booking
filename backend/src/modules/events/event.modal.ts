@@ -85,6 +85,29 @@ const eventSchema = new Schema<IEvent>(
       immutable: true,
     },
 
+    capacity: {
+      type: Number,
+      required: true,
+      min: 1,
+
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Capacity must be a positive safe integer",
+      },
+    },
+
+    reservedSeats: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Reserved seats must be a non-negative safe integer",
+      },
+    },
+
     status: {
       type: String,
       enum: Object.values(EventStatus),
@@ -102,7 +125,7 @@ const eventSchema = new Schema<IEvent>(
   {
     timestamps: true,
     versionKey: false,
-  }
+  },
 );
 
 // Database indexes
@@ -110,9 +133,6 @@ eventSchema.index({ createdBy: 1, createdAt: -1 });
 
 eventSchema.index({ status: 1, startAt: 1 });
 
-const Event = mongoose.model<IEvent>(
-  "Event",
-  eventSchema
-);
+const Event = mongoose.model<IEvent>("Event", eventSchema);
 
 export default Event;
