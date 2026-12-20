@@ -12,3 +12,11 @@ export enum PaymentProvider {
 export enum PaymentCurrency {
   INR = "INR",
 }
+
+export enum PaymentStatus {
+  CREATED = "CREATED",
+  AUTHORIZED = "AUTHORIZED",
+  CAPTURED = "CAPTURED",
+  FAILED = "FAILED",
+  REFUNDED = "REFUNDED",
+}
