@@ -19,9 +19,10 @@ const corsOptions: CorsOptions = {
   ],
 
   allowedHeaders: [
-    "Content-Type",
-    "X-CSRF-Token",
-  ],
+  "Content-Type",
+  "Authorization",
+  "X-CSRF-Token",
+],
 
   maxAge: 600,
 

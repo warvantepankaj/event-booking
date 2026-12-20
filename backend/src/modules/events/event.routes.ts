@@ -1,9 +1,24 @@
 import { Router } from "express";
 
-import EventController from "./event.controller.js";
-
 import { authenticate } from "../../middleware/authenticate.js";
 import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
+
+import {
+  createEventController,
+  getHostEventsController,
+  updateEventController,
+  deleteEventController,
+  getAllPublishedEventsController,
+} from "./event.controller.js";
+
+import {
+  createEventSchema,
+  updateEventSchema,
+  deleteEventSchema,
+  getHostEventsSchema,
+  getAllPublishedEventsSchema,
+} from "./event.validation.js";
 
 const router = Router();
 
@@ -16,7 +31,8 @@ router.post(
   "/",
   authenticate,
   authorize("ORGANIZER"),
-  EventController.createEvent
+  validate(createEventSchema),
+  createEventController
 );
 
 // Get organizer's own events
@@ -24,7 +40,8 @@ router.get(
   "/my-events",
   authenticate,
   authorize("ORGANIZER"),
-  EventController.getHostEvents
+  validate(getHostEventsSchema),
+  getHostEventsController
 );
 
 // Update event
@@ -32,7 +49,8 @@ router.patch(
   "/:id",
   authenticate,
   authorize("ORGANIZER"),
-  EventController.updateEvent
+  validate(updateEventSchema),
+  updateEventController
 );
 
 // Delete event
@@ -40,7 +58,8 @@ router.delete(
   "/:id",
   authenticate,
   authorize("ORGANIZER"),
-  EventController.deleteEvent
+  validate(deleteEventSchema),
+  deleteEventController
 );
 
 // ==========================================
@@ -51,7 +70,8 @@ router.delete(
 router.get(
   "/",
   authenticate,
-  EventController.getAllPublishedEvents
+  validate(getAllPublishedEventsSchema),
+  getAllPublishedEventsController
 );
 
 export default router;

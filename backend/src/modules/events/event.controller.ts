@@ -1,201 +1,137 @@
-
-import { Request, Response, NextFunction } from "express";
+import type { Request, RequestHandler } from "express";
 import mongoose from "mongoose";
 
-import EventService from "./event.service.js";
+import { AppError } from "../../errors/AppError.js";
+
+import * as EventService from "./event.service.js";
 
 import type {
-  CreateEventDTO,
-  UpdateEventDTO,
-  EventFilters,
-  PaginationOptions,
-} from "./event.types.js";
-
-import {
-  EventCategory,
-  EventMode,
-} from "./event.types.js";
+  CreateEventRequest,
+  UpdateEventRequest,
+  DeleteEventRequest,
+  GetHostEventsRequest,
+  GetAllPublishedEventsRequest,
+} from "./event.validation.js";
 
 // Get authenticated host ID
 const getHostId = (req: Request): mongoose.Types.ObjectId => {
   if (!req.user?.id) {
-    throw new Error("User authentication required");
+    throw new AppError(
+      401,
+      "UNAUTHENTICATED",
+      "Authentication required"
+    );
   }
 
-    return new mongoose.Types.ObjectId(req.user.id);
+  if (!mongoose.isObjectIdOrHexString(req.user.id)) {
+    throw new AppError(
+      401,
+      "UNAUTHENTICATED",
+      "Invalid authenticated user ID"
+    );
+  }
+
+  return new mongoose.Types.ObjectId(req.user.id);
 };
 
-class EventController {
+// Create event
+export const createEventController: RequestHandler =
+  async (req, res): Promise<void> => {
+    const hostId = getHostId(req);
 
-  // Create event
-  async createEvent(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) {
-    try {
-     const hostId = getHostId(req);
+    const validatedData: CreateEventRequest =
+      res.locals.validated;
 
-      const eventData = req.body as CreateEventDTO;
+    const event = await EventService.createEvent(
+      hostId,
+      validatedData.body
+    );
 
-      const event = await EventService.createEvent(
-        hostId,
-        eventData
-      );
+    res.status(201).json({
+      success: true,
+      message: "Event created successfully",
+      data: event,
+    });
+  };
 
-      return res.status(201).json({
-        success: true,
-        message: "Event created successfully",
-        data: event,
-      });
+// Get host's own events
+export const getHostEventsController: RequestHandler =
+  async (req, res): Promise<void> => {
+    const hostId = getHostId(req);
 
-    } catch (error) {
-      next(error);
-    }
-  }
+    const validatedData: GetHostEventsRequest =
+      res.locals.validated;
 
-  // Get host's own events
-  async getHostEvents(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) {
-    try {
-     const hostId = getHostId(req);
+    const result = await EventService.getHostEvents(
+      hostId,
+      validatedData.query
+    );
 
+    res.status(200).json({
+      success: true,
+      message: "Host events fetched successfully",
+      data: result.events,
+      pagination: result.pagination,
+    });
+  };
 
-      const pagination: PaginationOptions = {
-        page: Number(req.query.page) || 1,
-        limit: Number(req.query.limit) || 10,
-      };
+// Update event
+export const updateEventController: RequestHandler =
+  async (req, res): Promise<void> => {
+    const hostId = getHostId(req);
 
-      const result = await EventService.getHostEvents(
-        hostId,
-        pagination
-      );
+    const validatedData: UpdateEventRequest =
+      res.locals.validated;
 
-      return res.status(200).json({
-        success: true,
-        message: "Host events fetched successfully",
-        data: result.events,
-        pagination: result.pagination,
-      });
+    const event = await EventService.updateEvent(
+      validatedData.params.id,
+      hostId,
+      validatedData.body
+    );
 
-    } catch (error) {
-      next(error);
-    }
-  }
+    res.status(200).json({
+      success: true,
+      message: "Event updated successfully",
+      data: event,
+    });
+  };
 
-  // Update host's own event
-  async updateEvent(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) {
-    try {
-     const hostId = getHostId(req);
+// Delete event
+export const deleteEventController: RequestHandler =
+  async (req, res): Promise<void> => {
+    const hostId = getHostId(req);
 
-      const eventData = req.body as UpdateEventDTO;
+    const validatedData: DeleteEventRequest =
+      res.locals.validated;
 
-      const event = await EventService.updateEvent(
-        String(req.params.id),
-        hostId,
-        eventData
-      );
+    await EventService.deleteEvent(
+      validatedData.params.id,
+      hostId
+    );
 
-      return res.status(200).json({
-        success: true,
-        message: "Event updated successfully",
-        data: event,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Event deleted successfully",
+    });
+  };
 
-    } catch (error) {
-      next(error);
-    }
-  }
+// Get all published events
+export const getAllPublishedEventsController: RequestHandler =
+  async (_req, res): Promise<void> => {
+    const validatedData: GetAllPublishedEventsRequest =
+      res.locals.validated;
 
-  // Delete host's own event
-  async deleteEvent(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) {
-    try {
-      const hostId = getHostId(req);
+    const { page, limit, ...filters } = validatedData.query;
 
-      await EventService.deleteEvent(
-        String(req.params.id),
-        hostId
-      );
+    const result = await EventService.getAllPublishedEvents(
+      filters,
+      { page, limit }
+    );
 
-      return res.status(200).json({
-        success: true,
-        message: "Event deleted successfully",
-      });
-
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  // Get all published events with filters
-  async getAllPublishedEvents(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) {
-    try {
-      const filters: EventFilters = {};
-
-      if (req.query.category) {
-        filters.category = req.query.category as EventCategory;
-      }
-
-      if (req.query.mode) {
-        filters.mode = req.query.mode as EventMode;
-      }
-
-      if (req.query.startDate) {
-        filters.startDate = new Date(req.query.startDate as string);
-      }
-
-      if (req.query.endDate) {
-        filters.endDate = new Date(req.query.endDate as string);
-      }
-
-      if (req.query.minPrice !== undefined) {
-        filters.minPrice = Number(req.query.minPrice);
-      }
-
-      if (req.query.maxPrice !== undefined) {
-        filters.maxPrice = Number(req.query.maxPrice);
-      }
-
-      if (req.query.search) {
-        filters.search = req.query.search as string;
-      }
-
-      const pagination: PaginationOptions = {
-        page: Number(req.query.page) || 1,
-        limit: Number(req.query.limit) || 10,
-      };
-
-      const result = await EventService.getAllPublishedEvents(
-        filters,
-        pagination
-      );
-
-      return res.status(200).json({
-        success: true,
-        message: "Events fetched successfully",
-        data: result.events,
-        pagination: result.pagination,
-      });
-
-    } catch (error) {
-      next(error);
-    }
-  }
-}
-
-export default new EventController();
+    res.status(200).json({
+      success: true,
+      message: "Events fetched successfully",
+      data: result.events,
+      pagination: result.pagination,
+    });
+  };

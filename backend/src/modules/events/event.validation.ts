@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 import {
@@ -7,261 +6,148 @@ import {
   EventStatus,
 } from "./event.types.js";
 
-// ==========================================
-// Common schemas
-// ==========================================
+// Common event fields
+const eventSchema = z.object({
+  title: z.string().trim().min(3).max(150),
 
-const eventIdSchema = z
-  .string()
-  .regex(/^[0-9a-fA-F]{24}$/, "Invalid event ID");
+  description: z.string().trim().min(10).max(5000),
 
-const priceSchema = z
-  .number()
-  .int("Price must be an integer")
-  .min(0, "Price cannot be negative")
-  .max(Number.MAX_SAFE_INTEGER, "Price exceeds the safe integer limit");
+  category: z.nativeEnum(EventCategory),
 
-const dateSchema = z.coerce.date();
+  coverImageUrl: z.string().trim().url().optional(),
 
-const meetingUrlSchema = z
-  .string()
-  .trim()
-  .url("Invalid meeting URL")
-  .refine(
-    (value) => ["http:", "https:"].includes(new URL(value).protocol),
-    "Meeting URL must use HTTP or HTTPS"
-  );
+  startAt: z.string().pipe(z.coerce.date()),
 
-// ==========================================
-// Create Event Schema
-// ==========================================
+  endAt: z.string().pipe(z.coerce.date()),
 
-export const createEventSchema = z
-  .object({
-    title: z
-      .string()
-      .trim()
-      .min(3, "Title must contain at least 3 characters")
-      .max(150, "Title cannot exceed 150 characters"),
+  mode: z.nativeEnum(EventMode),
 
-    description: z
-      .string()
-      .trim()
-      .min(10, "Description must contain at least 10 characters")
-      .max(5000, "Description cannot exceed 5000 characters"),
+  venue: z.string().trim().min(1).max(300).optional(),
 
-    category: z.nativeEnum(EventCategory),
+  meetingUrl: z
+    .string()
+    .trim()
+    .url()
+    .regex(/^https?:\/\//i, "Invalid meeting URL")
+    .optional(),
 
-    coverImageUrl: z
-      .string()
-      .trim()
-      .url("Invalid cover image URL")
-      .optional(),
+  priceInPaise: z.number().int().nonnegative().safe(),
 
-    startAt: dateSchema,
+  status: z.nativeEnum(EventStatus).optional(),
+}).strict();
 
-    endAt: dateSchema,
-
-    mode: z.nativeEnum(EventMode),
-
-    venue: z
-      .string()
-      .trim()
-      .min(1, "Venue cannot be empty")
-      .max(300, "Venue cannot exceed 300 characters")
-      .optional(),
-
-    meetingUrl: meetingUrlSchema.optional(),
-
-    priceInPaise: priceSchema,
-
-    status: z.nativeEnum(EventStatus).optional(),
-  })
-  .superRefine((data, ctx) => {
-    // Validate event dates
-    if (data.endAt <= data.startAt) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endAt"],
-        message: "End time must be after start time",
-      });
-    }
-
-    // Validate mode-specific fields
-    if (data.mode === EventMode.OFFLINE && !data.venue) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["venue"],
-        message: "Venue is required for offline events",
-      });
-    }
-
-    if (data.mode === EventMode.ONLINE && !data.meetingUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["meetingUrl"],
-        message: "Meeting URL is required for online events",
-      });
-    }
-  });
-
-// ==========================================
-// Update Event Schema
-// ==========================================
-
-export const updateEventSchema = z
-  .object({
-    title: z
-      .string()
-      .trim()
-      .min(3)
-      .max(150)
-      .optional(),
-
-    description: z
-      .string()
-      .trim()
-      .min(10)
-      .max(5000)
-      .optional(),
-
-    category: z.nativeEnum(EventCategory).optional(),
-
-    coverImageUrl: z
-      .string()
-      .trim()
-      .url("Invalid cover image URL")
-      .optional(),
-
-    startAt: dateSchema.optional(),
-
-    endAt: dateSchema.optional(),
-
-    mode: z.nativeEnum(EventMode).optional(),
-
-    venue: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .optional(),
-
-    meetingUrl: meetingUrlSchema.optional(),
-
-    priceInPaise: priceSchema.optional(),
-
-    status: z.nativeEnum(EventStatus).optional(),
-  })
-  .strict()
-  .refine(
-    (data) => Object.keys(data).length > 0,
-    {
-      message: "At least one field must be provided for update",
-    }
-  )
-  .superRefine((data, ctx) => {
-    if (
-      data.startAt &&
-      data.endAt &&
-      data.endAt <= data.startAt
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endAt"],
-        message: "End time must be after start time",
-      });
-    }
-
-    // Validate mode-specific fields when supplied together
-    if (data.mode === EventMode.OFFLINE && data.meetingUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["meetingUrl"],
-        message: "Meeting URL is not applicable to offline events",
-      });
-    }
-
-    if (data.mode === EventMode.ONLINE && data.venue) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["venue"],
-        message: "Venue is not applicable to online events",
-      });
-    }
-  });
-
-// ==========================================
-// Event ID Schema
-// ==========================================
-
-export const eventIdParamSchema = z.object({
-  id: eventIdSchema,
+// Event ID
+const eventIdSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid event ID"),
 });
 
-// ==========================================
-// Pagination Schema
-// ==========================================
-
-export const paginationSchema = z.object({
+// Pagination
+const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
 
   limit: z.coerce.number().int().min(1).max(10).default(10),
 });
 
-// ==========================================
-// Event Filters Schema
-// ==========================================
-
-export const eventFiltersSchema = z.object({
-  category: z.nativeEnum(EventCategory).optional(),
-
-  mode: z.nativeEnum(EventMode).optional(),
-
-  startDate: dateSchema.optional(),
-
-  endDate: dateSchema.optional(),
-
-  minPrice: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-
-  maxPrice: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-
-  search: z.string().trim().optional(),
-}).superRefine((data, ctx) => {
-  if (
-    data.minPrice !== undefined &&
-    data.maxPrice !== undefined &&
-    data.minPrice > data.maxPrice
-  ) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["maxPrice"],
-      message: "Maximum price must be greater than or equal to minimum price",
-    });
-  }
-
-  if (
-    data.startDate &&
-    data.endDate &&
-    data.startDate > data.endDate
-  ) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["endDate"],
-      message: "End date cannot be before start date",
-    });
-  }
+// Create event
+export const createEventSchema = z.object({
+  body: eventSchema
+    .refine(
+      (data) => data.endAt > data.startAt,
+      {
+        message: "End time must be after start time",
+        path: ["endAt"],
+      }
+    )
+    .refine(
+      (data) => data.mode !== EventMode.OFFLINE || !!data.venue,
+      {
+        message: "Venue is required for offline events",
+        path: ["venue"],
+      }
+    )
+    .refine(
+      (data) => data.mode !== EventMode.ONLINE || !!data.meetingUrl,
+      {
+        message: "Meeting URL is required for online events",
+        path: ["meetingUrl"],
+      }
+    ),
 });
 
-// ==========================================
-// Inferred Types
-// ==========================================
+// Update event
+export const updateEventSchema = z.object({
+  params: eventIdSchema,
 
-export type CreateEventInput = z.infer<typeof createEventSchema>;
+  body: eventSchema.partial().refine(
+    (data) => Object.keys(data).length > 0,
+    {
+      message: "At least one field must be provided",
+    }
+  ),
+});
 
-export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+// Delete event
+export const deleteEventSchema = z.object({
+  params: eventIdSchema,
+});
 
-export type EventIdParams = z.infer<typeof eventIdParamSchema>;
+// Get host events
+export const getHostEventsSchema = z.object({
+  query: paginationSchema,
+});
 
-export type PaginationInput = z.infer<typeof paginationSchema>;
+// Get all published events
+export const getAllPublishedEventsSchema = z.object({
+  query: paginationSchema
+    .extend({
+      category: z.nativeEnum(EventCategory).optional(),
 
-export type EventFiltersInput = z.infer<typeof eventFiltersSchema>;
+      mode: z.nativeEnum(EventMode).optional(),
+
+      startDate: z.string().pipe(z.coerce.date()).optional(),
+
+      endDate: z.string().pipe(z.coerce.date()).optional(),
+
+      minPrice: z.coerce.number().int().nonnegative().safe().optional(),
+
+      maxPrice: z.coerce.number().int().nonnegative().safe().optional(),
+
+      search: z.string().trim().max(150).optional(),
+    })
+    .refine(
+      (data) =>
+        data.minPrice === undefined ||
+        data.maxPrice === undefined ||
+        data.minPrice <= data.maxPrice,
+      {
+        message: "Minimum price cannot exceed maximum price",
+        path: ["maxPrice"],
+      }
+    )
+    .refine(
+      (data) =>
+        !data.startDate ||
+        !data.endDate ||
+        data.startDate <= data.endDate,
+      {
+        message: "Invalid date range",
+        path: ["endDate"],
+      }
+    ),
+});
+
+// Request types
+export type CreateEventRequest =
+  z.infer<typeof createEventSchema>;
+
+export type UpdateEventRequest =
+  z.infer<typeof updateEventSchema>;
+
+export type DeleteEventRequest =
+  z.infer<typeof deleteEventSchema>;
+
+export type GetHostEventsRequest =
+  z.infer<typeof getHostEventsSchema>;
+
+export type GetAllPublishedEventsRequest =
+  z.infer<typeof getAllPublishedEventsSchema>;

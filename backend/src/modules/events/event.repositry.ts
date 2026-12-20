@@ -5,7 +5,10 @@ import type {
   EventFilters,
   IEvent,
   PaginationOptions,
+  UpdateEventDTO,
 } from "./event.types.js";
+
+import { EventMode } from "./event.types.js";
 
 
 class EventRepository {
@@ -48,24 +51,33 @@ class EventRepository {
 
   // Update an event belonging to a particular host
   async updateByIdAndHost(
-    eventId: string,
-    hostId: Types.ObjectId,
-    updateData: Partial<IEvent>
-  ) {
-    return await Event.findOneAndUpdate(
-      {
-        _id: eventId,
-        createdBy: hostId,
-      },
-      {
-        $set: updateData,
-      },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
-  }
+  eventId: string,
+  hostId: Types.ObjectId,
+  data: UpdateEventDTO,
+  mode: EventMode,
+  updatedAt: Date
+) {
+  const unsetFields =
+    mode === EventMode.ONLINE
+      ? { venue: 1 as const }
+      : { meetingUrl: 1 as const };
+
+  return Event.findOneAndUpdate(
+    {
+      _id: eventId,
+      createdBy: hostId,
+      updatedAt,
+    },
+    {
+      $set: data,
+      $unset: unsetFields,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+}
 
   // Delete an event belonging to a particular host
   async deleteByIdAndHost(

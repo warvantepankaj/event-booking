@@ -1,5 +1,5 @@
-
 import mongoose, { Schema } from "mongoose";
+
 import {
   type IEvent,
   EventCategory,
@@ -13,12 +13,16 @@ const eventSchema = new Schema<IEvent>(
       type: String,
       required: true,
       trim: true,
+      minlength: 3,
+      maxlength: 150,
     },
 
     description: {
       type: String,
       required: true,
       trim: true,
+      minlength: 10,
+      maxlength: 5000,
     },
 
     category: {
@@ -35,11 +39,11 @@ const eventSchema = new Schema<IEvent>(
     startAt: {
       type: Date,
       required: true,
-    },    
-    
+    },
+
     endAt: {
-    type: Date,
-    required: true,
+      type: Date,
+      required: true,
     },
 
     mode: {
@@ -51,6 +55,7 @@ const eventSchema = new Schema<IEvent>(
     venue: {
       type: String,
       trim: true,
+      maxlength: 300,
       required: function (this: IEvent) {
         return this.mode === EventMode.OFFLINE;
       },
@@ -84,12 +89,14 @@ const eventSchema = new Schema<IEvent>(
       type: String,
       enum: Object.values(EventStatus),
       default: EventStatus.DRAFT,
+      required: true,
     },
 
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      immutable: true,
     },
   },
   {
@@ -98,6 +105,14 @@ const eventSchema = new Schema<IEvent>(
   }
 );
 
-const Event = mongoose.model<IEvent>("Event", eventSchema);
+// Database indexes
+eventSchema.index({ createdBy: 1, createdAt: -1 });
+
+eventSchema.index({ status: 1, startAt: 1 });
+
+const Event = mongoose.model<IEvent>(
+  "Event",
+  eventSchema
+);
 
 export default Event;
