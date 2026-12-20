@@ -37,3 +37,19 @@ export enum RazorpayWebhookEvent {
   REFUND_PROCESSED = "refund.processed",
   REFUND_FAILED = "refund.failed",
 }
+
+export interface CreateRazorpayOrderDTO {
+  amountInPaise: number;
+  receipt: string;
+}
+
+export interface VerifyPaymentSignatureDTO {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}
+
+export interface VerifyWebhookSignatureDTO {
+  rawBody: Buffer;
+  signature: string;
+}
