@@ -20,3 +20,20 @@ export enum PaymentStatus {
   FAILED = "FAILED",
   REFUNDED = "REFUNDED",
 }
+
+export enum WebhookProcessingStatus {
+  RECEIVED = "RECEIVED",
+  PROCESSING = "PROCESSING",
+  PROCESSED = "PROCESSED",
+  FAILED = "FAILED",
+  IGNORED = "IGNORED",
+}
+
+export enum RazorpayWebhookEvent {
+  PAYMENT_AUTHORIZED = "payment.authorized",
+  PAYMENT_CAPTURED = "payment.captured",
+  PAYMENT_FAILED = "payment.failed",
+  ORDER_PAID = "order.paid",
+  REFUND_PROCESSED = "refund.processed",
+  REFUND_FAILED = "refund.failed",
+}
