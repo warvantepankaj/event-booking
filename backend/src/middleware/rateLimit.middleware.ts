@@ -40,3 +40,66 @@ export const registerRateLimiter = rateLimit({
     );
   },
 });
+
+// Payment order creation rate limiter
+export const createPaymentOrderRateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 10,
+
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+
+  keyGenerator: (req) => {
+    if (!req.user) {
+      throw new AppError(
+        401,
+        "UNAUTHENTICATED",
+        "Authentication required"
+      );
+    }
+
+    return req.user.id;
+  },
+
+  handler: (_req, _res, next) => {
+    next(
+      new AppError(
+        429,
+        "PAYMENT_ORDER_RATE_LIMIT_EXCEEDED",
+        "Too many payment order requests. Please try again later."
+      )
+    );
+  },
+});
+
+// Payment verification rate limiter
+export const verifyPaymentRateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+
+  keyGenerator: (req) => {
+    if (!req.user) {
+      throw new AppError(
+        401,
+        "UNAUTHENTICATED",
+        "Authentication required"
+      );
+    }
+
+    return req.user.id;
+  },
+
+  handler: (_req, _res, next) => {
+    next(
+      new AppError(
+        429,
+        "PAYMENT_VERIFICATION_RATE_LIMIT_EXCEEDED",
+        "Too many payment verification requests. Please try again later."
+      )
+    );
+  },
+});
+
