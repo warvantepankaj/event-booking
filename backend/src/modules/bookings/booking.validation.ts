@@ -101,3 +101,19 @@ export const getEventBookingsSchema = z.object({
     status: z.enum(BookingStatus).optional(),
   }),
 });
+
+// Request types
+export type CreateBookingRequest =
+  z.infer<typeof createBookingSchema>;
+
+export type BookingIdRequest =
+  z.infer<typeof bookingIdSchema>;
+
+export type CancelBookingRequest =
+  z.infer<typeof cancelBookingSchema>;
+
+export type GetMyBookingsRequest =
+  z.infer<typeof getMyBookingsSchema>;
+
+export type GetEventBookingsRequest =
+  z.infer<typeof getEventBookingsSchema>;
