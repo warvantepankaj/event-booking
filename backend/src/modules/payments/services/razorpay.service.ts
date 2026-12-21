@@ -115,6 +115,66 @@ class RazorpayService {
     }
   }
 
+  // Find an existing Razorpay order using its receipt
+async findOrderByReceipt(receipt: string) {
+  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(receipt)) {
+    throw new AppError(
+      400,
+      "INVALID_PAYMENT_RECEIPT",
+      "Invalid payment receipt",
+    );
+  }
+
+  try {
+    const razorpay = getRazorpayClient();
+
+    const options = {
+      receipt,
+      count: 100,
+    };
+
+    const result = await razorpay.orders.all(options);
+
+    const matchingOrders = result.items.filter(
+      (order) => order.receipt === receipt,
+    );
+
+    if (matchingOrders.length > 1) {
+      throw new AppError(
+        409,
+        "PAYMENT_RECONCILIATION_REQUIRED",
+        "Multiple payment orders require reconciliation",
+      );
+    }
+
+    return matchingOrders[0] ?? null;
+  } catch (error) {
+    this.handleRazorpayError(error);
+  }
+}
+
+// Fetch payment attempts associated with an order
+async fetchOrderPayments(razorpayOrderId: string) {
+  if (!/^order_[a-zA-Z0-9]+$/.test(razorpayOrderId)) {
+    throw new AppError(
+      400,
+      "INVALID_RAZORPAY_ORDER_ID",
+      "Invalid Razorpay order ID",
+    );
+  }
+
+  try {
+    const razorpay = getRazorpayClient();
+
+    return await razorpay.orders.fetchPayments(
+      razorpayOrderId,
+    );
+  } catch (error) {
+    this.handleRazorpayError(error);
+  }
+}
+
+
   // Fetch Razorpay payment details
   async fetchPayment(razorpayPaymentId: string) {
     if (!/^pay_[a-zA-Z0-9]+$/.test(razorpayPaymentId)) {
