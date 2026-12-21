@@ -9,9 +9,8 @@ export enum PaymentProvider {
   RAZORPAY = "RAZORPAY",
 }
 
-export enum PaymentCurrency {
-  INR = "INR",
-}
+export { Currency as PaymentCurrency }
+  from "../../constants/currency.js";
 
 export enum PaymentStatus {
   CREATED = "CREATED",

@@ -55,6 +55,8 @@ const envSchema = z
 
     RAZORPAY_KEY_SECRET: z.string().trim().optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+
+    BOOKING_EXPIRY_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
   })
   .refine((data) => data.SESSION_IDLE_TTL_MS <= data.SESSION_ABSOLUTE_TTL_MS, {
     message: "Idle session lifetime cannot exceed absolute lifetime",

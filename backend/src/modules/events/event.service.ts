@@ -90,10 +90,11 @@ export const createEvent = async (
   }
 
   return EventRepository.create({
-    ...eventData,
-    createdBy: hostId,
-    status: data.status ?? EventStatus.DRAFT,
-  });
+  ...eventData,
+  createdBy: hostId,
+  reservedSeats: 0,
+  status: data.status ?? EventStatus.DRAFT,
+});
 };
 
 // Get host's own events
@@ -131,6 +132,28 @@ export const updateEvent = async (
       "Event not found"
     );
   }
+
+  // Prevent reducing capacity below reserved seats
+if (
+  data.capacity !== undefined &&
+  data.capacity < existingEvent.reservedSeats
+) {
+  throw new AppError(
+    409,
+    "INVALID_EVENT_CAPACITY",
+    "Capacity cannot be lower than the number of reserved seats"
+  );
+}// Prevent reducing capacity below reserved seats
+if (
+  data.capacity !== undefined &&
+  data.capacity < existingEvent.reservedSeats
+) {
+  throw new AppError(
+    409,
+    "INVALID_EVENT_CAPACITY",
+    "Capacity cannot be lower than the number of reserved seats"
+  );
+}
 
   const startAt = data.startAt ?? existingEvent.startAt;
 
@@ -187,6 +210,28 @@ export const deleteEvent = async (
   eventId: string,
   hostId: Types.ObjectId
 ) => {
+  const existingEvent =
+    await EventRepository.findByIdAndHost(
+      eventId,
+      hostId
+    );
+
+  if (!existingEvent) {
+    throw new AppError(
+      404,
+      "EVENT_NOT_FOUND",
+      "Event not found"
+    );
+  }
+
+  if (existingEvent.reservedSeats > 0) {
+    throw new AppError(
+      409,
+      "EVENT_HAS_ACTIVE_BOOKINGS",
+      "Cannot delete an event with active bookings"
+    );
+  }
+
   const deletedEvent =
     await EventRepository.deleteByIdAndHost(
       eventId,
@@ -195,9 +240,9 @@ export const deleteEvent = async (
 
   if (!deletedEvent) {
     throw new AppError(
-      404,
-      "EVENT_NOT_FOUND",
-      "Event not found"
+      409,
+      "EVENT_DELETE_CONFLICT",
+      "Event was modified or has active bookings"
     );
   }
 

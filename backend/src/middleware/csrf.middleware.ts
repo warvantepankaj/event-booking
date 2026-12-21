@@ -23,6 +23,14 @@ export const getCsrfToken = (
     req.session.csrfToken = randomBytes(32).toString("hex");
   }
 
+
+  res.on("finish", () => {
+    console.log(
+      "Set-Cookie sent:",
+      Boolean(res.getHeader("Set-Cookie"))
+    );
+  });
+
   res.setHeader("Cache-Control", "no-store");
 
   return res.status(200).json({

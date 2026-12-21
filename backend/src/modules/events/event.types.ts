@@ -39,6 +39,9 @@ export interface IEvent {
   priceInPaise: number;
   currency: string;
 
+  capacity: number;
+  reservedSeats: number;
+
   status: EventStatus;
   createdBy: Types.ObjectId;
 
@@ -61,6 +64,9 @@ export interface CreateEventDTO {
   meetingUrl?: string;
 
   priceInPaise: number;
+
+  capacity: number;
+
   status?: EventStatus;
 }
 
