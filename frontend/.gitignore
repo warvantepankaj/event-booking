@@ -1,4 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Test output
+coverage/
+
 # Logs
+*.log
+
+# TypeScript build cache
+*.tsbuildinfo
+
+
+# Logs
+
 logs
 *.log
 npm-debug.log*
@@ -22,3 +44,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
