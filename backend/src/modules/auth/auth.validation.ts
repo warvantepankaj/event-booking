@@ -17,7 +17,7 @@ export const registerSchema = z.object({
 
     password: z
       .string()
-      .min(15)
+      .min(8)
       .max(128),
 
     role: z
