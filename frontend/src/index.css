@@ -1,270 +1,221 @@
-@import "tailwindcss";
+@import "./App.css";
 
-:root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #172033;
-  background: #f5f7fb;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-optical-sizing: auto;
-  font-weight: 400;
+/* ==========================================
+   EVENTIFY DESIGN SYSTEM
+========================================== */
+
+:root:not(.dark) {
+  /* Background */
+  --background: #f6f7fc;
+  --foreground: #172033;
+
+  /* Cards */
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+
+  /* Primary brand color */
+  --primary: #5944d6;
+  --primary-foreground: #ffffff;
+
+  /* Secondary color */
+  --secondary: #edeaff;
+  --secondary-foreground: #4430a8;
+
+  /* Accent */
+  --accent: var(--secondary);
+  --accent-foreground: var(--secondary-foreground);
+
+  /* Muted elements */
+  --muted: #edf0f8;
+  --muted-foreground: #566078;
+
+  /* Borders and inputs */
+  --border: #e0e4ef;
+  --input: #c9cfdf;
+  --ring: #7969eb;
+
+  /* Destructive actions */
+  --destructive: #b42337;
+
+  /* Border radius */
+  --radius: 0.8rem;
 }
 
-* {
-  box-sizing: border-box;
-}
+/* ==========================================
+   GLOBAL BASE STYLES
+========================================== */
 
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-}
+@layer base {
+  body {
+    @apply min-h-dvh font-sans antialiased;
+  }
 
-button,
-input,
-select {
-  font: inherit;
-}
+  button:enabled,
+  [role="combobox"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 
-a {
-  color: #5746d8;
-  font-weight: 600;
-  text-decoration: none;
-}
+  a:focus-visible,
+  button:focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
 
-a:hover {
-  text-decoration: underline;
-}
-
-.auth-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 100vh;
-  padding: 24px 20px;
-}
-
-.auth-card {
-  flex: none;
-  width: min(100%, 440px);
-  margin-block: auto;
-  padding: 36px;
-  border: 1px solid #e6e9f1;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 18px 60px rgb(34 45 76 / 8%);
-}
-
-.brand {
-  display: inline-block;
-  margin: 0 0 32px;
-  color: #172033;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -1.2px;
-}
-
-.brand span {
-  color: #6754e8;
-}
-
-.auth-heading {
-  margin-bottom: 26px;
-}
-
-.auth-heading h1,
-.home-page h1 {
-  margin: 0 0 8px;
-  color: #172033;
-  font-size: 30px;
-  letter-spacing: -1px;
-}
-
-.auth-heading p,
-.home-page > p:not(.brand) {
-  margin: 0;
-  color: #6d7484;
-  line-height: 1.55;
-}
-
-.auth-form {
-  display: grid;
-  gap: 18px;
-}
-
-.auth-form > .form-field,
-.auth-form > .password-field {
-  width: 100%;
-  min-width: 0;
-}
-
-.password-field .form-field {
-  width: 100%;
-}
-
-.form-field {
-  display: grid;
-  gap: 7px;
-}
-
-.form-field label {
-  color: #30394b;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.form-field input,
-.form-field select {
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 12px;
-  border: 1px solid #dce1eb;
-  border-radius: 8px;
-  outline: none;
-  background: #fff;
-  color: #172033;
-}
-
-.form-field input:focus,
-.form-field select:focus {
-  border-color: #6754e8;
-  box-shadow: 0 0 0 3px rgb(103 84 232 / 14%);
-}
-
-.form-field input[aria-invalid="true"] {
-  border-color: #c83d54;
-}
-
-.password-field {
-  position: relative;
-}
-
-.password-field .form-field input {
-  padding-right: 65px;
-}
-
-.password-toggle {
-  position: absolute;
-  right: 12px;
-  bottom: 11px;
-  padding: 3px;
-  border: 0;
-  background: transparent;
-  color: #5746d8;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.button {
-  min-height: 46px;
-  padding: 10px 18px;
-  border: 0;
-  border-radius: 8px;
-  background: #6754e8;
-  color: #fff;
-  cursor: pointer;
-  font-weight: 700;
-  transition: background 120ms ease, transform 120ms ease;
-}
-
-.button:hover:not(:disabled) {
-  transform: translateY(-1px);
-  background: #5746d8;
-}
-
-.button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.button--full {
-  width: 100%;
-}
-
-.auth-switch {
-  margin: 2px 0 0;
-  color: #6d7484;
-  text-align: center;
-  font-size: 14px;
-}
-
-.field-error,
-.form-error {
-  color: #b42d45;
-  font-size: 13px;
-}
-
-.form-error,
-.form-success {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #fff0f2;
-  line-height: 1.45;
-}
-
-.form-success {
-  margin-bottom: 18px;
-  background: #effaf3;
-  color: #237342;
-  font-size: 14px;
-}
-
-.auth-footer {
-  margin: 20px 0 0;
-  color: #8b91a0;
-  font-size: 13px;
-}
-
-.home-page {
-  display: grid;
-  min-height: 100vh;
-  place-content: center;
-  justify-items: start;
-  gap: 18px;
-  padding: 24px;
-}
-
-.home-page .brand {
-  margin: 0;
-}
-
-.loader {
-  display: flex;
-  min-height: 100vh;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #6d7484;
-}
-
-.loader__spinner {
-  width: 20px;
-  height: 20px;
-  border: 2px solid #dfe2eb;
-  border-top-color: #6754e8;
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+  input[type="datetime-local"] {
+    min-width: 0;
+    appearance: none;
   }
 }
 
-@media (max-width: 480px) {
+/* ==========================================
+   REUSABLE COMPONENT STYLES
+========================================== */
+
+@layer components {
+  /* Brand logo */
+
+  .brand {
+    @apply inline-block text-2xl font-extrabold tracking-tight text-foreground;
+  }
+
+  .brand span,
+  .auth-switch a,
+  .password-toggle {
+    @apply text-primary;
+  }
+
+  /* Navigation */
+
+  .nav-link {
+    @apply rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted;
+  }
+
+  .nav-link[aria-current="page"] {
+    @apply bg-accent text-accent-foreground;
+  }
+
+  /* Authentication layout */
+
+  .auth-page {
+    @apply flex min-h-dvh flex-col items-center gap-5 px-4 py-6;
+  }
+
   .auth-card {
-    padding: 28px 22px;
+    @apply my-auto w-full max-w-[440px] rounded-2xl border bg-card p-6 shadow-sm sm:p-9;
+  }
+
+  .auth-heading {
+    @apply mt-7 mb-6 space-y-2;
   }
 
   .auth-heading h1 {
-    font-size: 27px;
+    @apply text-3xl font-bold tracking-tight;
+  }
+
+  .auth-heading p,
+  .auth-footer,
+  .auth-switch {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .auth-footer,
+  .auth-switch {
+    @apply text-center;
+  }
+
+  .auth-switch a {
+    @apply font-semibold hover:underline;
+  }
+
+  /* Authentication form */
+
+  .auth-form {
+    @apply grid gap-4;
+  }
+
+  .form-field {
+    @apply grid min-w-0 gap-2;
+  }
+
+  .form-field label {
+    @apply text-sm font-semibold;
+  }
+
+  .form-field input,
+  .form-field select {
+    @apply h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 focus:border-ring focus:ring-3 focus:ring-ring/20 focus:outline-none;
+  }
+
+  .form-field input[aria-invalid="true"] {
+    @apply border-destructive;
+  }
+
+  /* Password input */
+
+  .password-field {
+    @apply relative min-w-0;
+  }
+
+  .password-field input {
+    @apply pr-16;
+  }
+
+  .password-toggle {
+    @apply absolute top-7 right-2 h-11 px-1 text-sm font-semibold;
+  }
+
+  /* Existing authentication buttons */
+
+  .button {
+    @apply min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60;
+  }
+
+  .button--full {
+    @apply w-full;
+  }
+
+  /* Form feedback */
+
+  .field-error,
+  .form-error {
+    @apply text-sm text-destructive;
+  }
+
+  .form-error {
+    @apply rounded-lg bg-destructive/10 p-3;
+  }
+
+  .form-success {
+    @apply mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800;
+  }
+
+  /* Application loader */
+
+  .loader {
+    @apply flex min-h-dvh items-center justify-center gap-3 text-muted-foreground;
+  }
+
+  .loader__spinner {
+    @apply size-5 animate-spin rounded-full border-2 border-border border-t-primary;
   }
 }
+
+/* ==========================================
+   SHADCN COMPONENT CUSTOMIZATION
+========================================== */
+
+main [data-slot="button"],
+main [data-slot="input"],
+main [data-slot="select-trigger"] {
+  min-height: 2.625rem;
+}
+
+main [data-slot="card"] {
+  box-shadow: 0 3px 14px rgb(23 32 51 / 5%);
+}
+
+/* ==========================================
+   ACCESSIBILITY
+========================================== */
 
 @media (prefers-reduced-motion: reduce) {
   *,
