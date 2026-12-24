@@ -1,86 +1,107 @@
 import { Link } from "react-router-dom";
-import { CalendarDays, MapPin, Users } from "lucide-react";
 
-import type { Event } from "../../features/events/types/event.types";
+import {
+  CalendarDays,
+  MapPin,
+  Users,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
+} from "@/components/ui/card";
 
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import type { Event } from "@/features/events/types/event.types";
 
-interface EventCardProps {
+export default function EventCard({
+  event,
+}: {
   event: Event;
-}
+}) {
+  const seats = Math.max(
+    0,
+    event.capacity - event.reservedSeats
+  );
 
-export default function EventCard({ event }: EventCardProps) {
   const price =
     event.priceInPaise === 0
       ? "Free"
       : `₹${(event.priceInPaise / 100).toLocaleString("en-IN")}`;
 
-  const availableSeats = Math.max(
-    event.capacity - event.reservedSeats,
-    0
-  );
-
   return (
-    <Card className="overflow-hidden">
+    <Card className="min-w-0 pt-0 transition-shadow hover:shadow-md">
+      {/* Event cover image */}
       {event.coverImageUrl ? (
         <img
           src={event.coverImageUrl}
-          alt={event.title}
-          className="h-48 w-full object-cover"
+          alt=""
+          loading="lazy"
+          className="h-44 w-full object-cover"
         />
       ) : (
-        <div className="flex h-48 items-center justify-center bg-muted text-muted-foreground">
-          No event image
+        <div className="grid h-44 place-items-center bg-linear-to-br from-violet-700 to-indigo-500 text-white">
+          <CalendarDays size={48} aria-hidden />
         </div>
       )}
 
-      <CardHeader>
-        <div className="mb-2 flex flex-wrap gap-2">
+      <CardContent className="flex flex-1 flex-col gap-3">
+        {/* Category and mode */}
+        <div className="flex flex-wrap gap-2">
           <Badge>{event.category}</Badge>
-          <Badge variant="outline">{event.mode}</Badge>
+
+          <Badge variant="outline">
+            {event.mode}
+          </Badge>
         </div>
 
-        <CardTitle className="line-clamp-1">
+        {/* Event information */}
+        <h2 className="line-clamp-2 text-lg font-semibold wrap-anywhere">
           {event.title}
-        </CardTitle>
+        </h2>
 
-        <CardDescription className="line-clamp-2">
+        <p className="line-clamp-2 text-muted-foreground">
           {event.description}
-        </CardDescription>
-      </CardHeader>
+        </p>
 
-      <CardContent className="space-y-3">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarDays size={16} />
-          {new Date(event.startAt).toLocaleString()}
+        {/* Event details */}
+        <div className="mt-auto space-y-2 text-sm text-muted-foreground">
+          <p className="flex items-center gap-2">
+            <CalendarDays size={16} />
+
+            {new Date(event.startAt).toLocaleString()}
+          </p>
+
+          <p className="flex items-center gap-2 wrap-anywhere">
+            <MapPin size={16} />
+
+            {event.mode === "ONLINE"
+              ? "Online event"
+              : event.venue}
+          </p>
+
+          <p className="flex items-center gap-2">
+            <Users size={16} />
+
+            {seats
+              ? `${seats} seats available`
+              : "Sold out"}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <MapPin size={16} />
-          {event.mode === "ONLINE" ? "Online event" : event.venue}
-        </div>
+        {/* Price and action */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <strong>{price}</strong>
 
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users size={16} />
-          {availableSeats} seats available
-        </div>
-
-        <div className="flex items-center justify-between pt-2">
-          <span className="font-semibold">{price}</span>
-
-          <Button asChild>
-            <Link to={`/events/${event._id}`}>
-              View details
-            </Link>
+          <Button
+            nativeButton={false}
+            render={
+              <Link to={`/events/${event._id}`} />
+            }
+          >
+            View details
           </Button>
         </div>
       </CardContent>

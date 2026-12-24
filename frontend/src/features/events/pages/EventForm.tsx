@@ -1,4 +1,22 @@
-import { useState } from "react";
+import {
+  useState,
+  type FormEvent,
+} from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+import { getErrorMessage } from "@/features/auth/services/auth.api";
 
 import {
   EventCategory,
@@ -7,288 +25,370 @@ import {
   type CreateEventInput,
 } from "../types/event.types";
 
-import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { Label } from "../../../components/ui/label";
-import { Textarea } from "../../../components/ui/textarea";
-
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../../components/ui/select";
-
 interface Props {
   initialData?: CreateEventInput;
-  onSubmit: (data: CreateEventInput) => Promise<void>;
+  onSubmit: (input: CreateEventInput) => Promise<void>;
 }
 
-const toDateInput = (value?: string) => {
-  if (!value) return "";
+// Convert backend date into local date input format
+function localTime(value?: string) {
+  if (!value) {
+    return "";
+  }
+
   const date = new Date(value);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000)
+
+  return new Date(
+    date.getTime() -
+      date.getTimezoneOffset() * 60000
+  )
     .toISOString()
     .slice(0, 16);
-};
+}
+
+// Reusable dropdown
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: T[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={label}>
+        {label}
+      </Label>
+
+      <Select<T>
+        value={value}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChange(next);
+          }
+        }}
+      >
+        <SelectTrigger
+          id={label}
+          className="w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+
+        <SelectContent>
+          {options.map((item) => (
+            <SelectItem
+              key={item}
+              value={item}
+            >
+              {item}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 export default function EventForm({
-  initialData,
+  initialData: data,
   onSubmit,
 }: Props) {
-  const [form, setForm] = useState<CreateEventInput>({
-    title: initialData?.title ?? "",
-    description: initialData?.description ?? "",
-    category: initialData?.category ?? EventCategory.TECHNICAL,
-    coverImageUrl: initialData?.coverImageUrl ?? "",
-    startAt: toDateInput(initialData?.startAt),
-    endAt: toDateInput(initialData?.endAt),
-    mode: initialData?.mode ?? EventMode.OFFLINE,
-    venue: initialData?.venue ?? "",
-    meetingUrl: initialData?.meetingUrl ?? "",
-    priceInPaise: initialData?.priceInPaise ?? 0,
-    capacity: initialData?.capacity ?? 1,
-    status: initialData?.status ?? EventStatus.PUBLISHED,
-  });
+  const [category, setCategory] =
+    useState<EventCategory>(
+      data?.category ?? EventCategory.TECHNICAL
+    );
+
+  const [mode, setMode] = useState<EventMode>(
+    data?.mode ?? EventMode.OFFLINE
+  );
+
+  const [status, setStatus] =
+    useState<EventStatus>(
+      data?.status ?? EventStatus.PUBLISHED
+    );
 
   const [error, setError] = useState("");
+
   const [saving, setSaving] = useState(false);
 
-  const update = <K extends keyof CreateEventInput>(
-    key: K,
-    value: CreateEventInput[K]
-  ) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  };
+  const offline = mode === EventMode.OFFLINE;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Handle create and update submission
+  async function submit(
+    e: FormEvent<HTMLFormElement>
+  ) {
     e.preventDefault();
+
+    if (saving) {
+      return;
+    }
+
+    const fields = new FormData(e.currentTarget);
+
+    const read = (name: string) =>
+      String(fields.get(name) ?? "").trim();
+
+    const title = read("title");
+    const description = read("description");
+
+    const start = new Date(read("startAt"));
+    const end = new Date(read("endAt"));
+
+    const location = read("location");
+
+    // Title validation
+    if (title.length < 3) {
+      return setError(
+        "Enter at least 3 characters for the title."
+      );
+    }
+
+    // Description validation
+    if (description.length < 10) {
+      return setError(
+        "Enter at least 10 characters for the description."
+      );
+    }
+
+    // Date validation
+    if (!(end > start)) {
+      return setError(
+        "End time must be after start time."
+      );
+    }
+
+    // Location validation
+    if (!location) {
+      return setError(
+        offline
+          ? "Enter a venue."
+          : "Enter a meeting URL."
+      );
+    }
+
+    // Meeting URL validation
+    if (
+      !offline &&
+      !/^https?:\/\//i.test(location)
+    ) {
+      return setError(
+        "Use an HTTP or HTTPS meeting URL."
+      );
+    }
+
+    setSaving(true);
     setError("");
 
-    const start = new Date(form.startAt);
-    const end = new Date(form.endAt);
-
-    if (!form.title.trim() || form.title.trim().length < 3) {
-      setError("Title must contain at least 3 characters.");
-      return;
-    }
-
-    if (!form.description.trim() || form.description.trim().length < 10) {
-      setError("Description must contain at least 10 characters.");
-      return;
-    }
-
-    if (!form.startAt || !form.endAt || end <= start) {
-      setError("End date must be after start date.");
-      return;
-    }
-
-    if (form.mode === EventMode.OFFLINE && !form.venue?.trim()) {
-      setError("Venue is required for offline events.");
-      return;
-    }
-
-    if (form.mode === EventMode.ONLINE && !form.meetingUrl?.trim()) {
-      setError("Meeting URL is required for online events.");
-      return;
-    }
-
     try {
-      setSaving(true);
-
       await onSubmit({
-        ...form,
+        title,
+        description,
+        category,
+        mode,
+        status,
+
         startAt: start.toISOString(),
         endAt: end.toISOString(),
-        coverImageUrl: form.coverImageUrl?.trim() || undefined,
-        venue: form.venue?.trim() || undefined,
-        meetingUrl: form.meetingUrl?.trim() || undefined,
+
+        coverImageUrl:
+          read("cover") || undefined,
+
+        venue: offline
+          ? location
+          : undefined,
+
+        meetingUrl: offline
+          ? undefined
+          : location,
+
+        priceInPaise: Math.round(
+          Number(read("price")) * 100
+        ),
+
+        capacity: Number(read("capacity")),
       });
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message ?? "Unable to save event."
-      );
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
-  };
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="space-y-2">
-        <Label>Event title</Label>
-        <Input
-          value={form.title}
-          onChange={(e) => update("title", e.target.value)}
-          required
-        />
-      </div>
+    <form
+      onSubmit={submit}
+      className="space-y-4 rounded-xl border bg-card p-5"
+    >
+      {/* Event title */}
+      <Label htmlFor="title">
+        Event title
+      </Label>
 
-      <div className="space-y-2">
-        <Label>Description</Label>
-        <Textarea
-          rows={5}
-          value={form.description}
-          onChange={(e) => update("description", e.target.value)}
-          required
-        />
-      </div>
+      <Input
+        id="title"
+        name="title"
+        defaultValue={data?.title}
+        maxLength={150}
+        required
+      />
 
-      <div className="space-y-2">
-        <Label>Category</Label>
-        <Select
-          value={form.category}
-          onValueChange={(value) =>
-            update("category", value as EventCategory)
-          }
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.values(EventCategory).map((category) => (
-              <SelectItem key={category} value={category}>
-                {category}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {/* Description */}
+      <Label htmlFor="description">
+        Description
+      </Label>
 
-      <div className="space-y-2">
-        <Label>Cover image URL</Label>
-        <Input
-          type="url"
-          value={form.coverImageUrl}
-          onChange={(e) => update("coverImageUrl", e.target.value)}
-        />
-      </div>
+      <Textarea
+        id="description"
+        name="description"
+        defaultValue={data?.description}
+        rows={5}
+        maxLength={5000}
+        required
+      />
 
+      {/* Category */}
+      <Choice
+        label="Category"
+        value={category}
+        options={Object.values(EventCategory)}
+        onChange={setCategory}
+      />
+
+      {/* Event cover */}
+      <Label htmlFor="cover">
+        Cover image URL (optional)
+      </Label>
+
+      <Input
+        id="cover"
+        name="cover"
+        type="url"
+        defaultValue={data?.coverImageUrl}
+      />
+
+      {/* Date and time */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label>Start date and time</Label>
+        <div className="min-w-0 space-y-2">
+          <Label htmlFor="startAt">
+            Starts
+          </Label>
+
           <Input
+            id="startAt"
+            name="startAt"
             type="datetime-local"
-            value={form.startAt}
-            onChange={(e) => update("startAt", e.target.value)}
+            defaultValue={localTime(data?.startAt)}
             required
           />
         </div>
 
-        <div className="space-y-2">
-          <Label>End date and time</Label>
+        <div className="min-w-0 space-y-2">
+          <Label htmlFor="endAt">
+            Ends
+          </Label>
+
           <Input
+            id="endAt"
+            name="endAt"
             type="datetime-local"
-            value={form.endAt}
-            onChange={(e) => update("endAt", e.target.value)}
+            defaultValue={localTime(data?.endAt)}
             required
           />
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label>Event mode</Label>
-        <Select
-          value={form.mode}
-          onValueChange={(value) => {
-            const mode = value as EventMode;
-            update("mode", mode);
+      {/* Event mode */}
+      <Choice
+        label="Mode"
+        value={mode}
+        options={Object.values(EventMode)}
+        onChange={setMode}
+      />
 
-            if (mode === EventMode.ONLINE) {
-              update("venue", "");
-            } else {
-              update("meetingUrl", "");
-            }
-          }}
+      {/* Venue or meeting URL */}
+      <Label htmlFor="location">
+        {offline ? "Venue" : "Meeting URL"}
+      </Label>
+
+      <Input
+        key={mode}
+        id="location"
+        name="location"
+        type={offline ? "text" : "url"}
+        defaultValue={
+          offline
+            ? data?.venue
+            : data?.meetingUrl
+        }
+        maxLength={offline ? 300 : undefined}
+        required
+      />
+
+      {/* Ticket price */}
+      <Label htmlFor="price">
+        Ticket price (₹)
+      </Label>
+
+      <Input
+        id="price"
+        name="price"
+        type="number"
+        min={0}
+        step="0.01"
+        defaultValue={
+          (data?.priceInPaise ?? 0) / 100
+        }
+        required
+      />
+
+      {/* Event capacity */}
+      <Label htmlFor="capacity">
+        Capacity
+      </Label>
+
+      <Input
+        id="capacity"
+        name="capacity"
+        type="number"
+        min={1}
+        step={1}
+        defaultValue={data?.capacity ?? 1}
+        required
+      />
+
+      {/* Event status */}
+      <Choice
+        label="Status"
+        value={status}
+        onChange={setStatus}
+        options={
+          data?.status === "ARCHIVED"
+            ? Object.values(EventStatus)
+            : ["DRAFT", "PUBLISHED"]
+        }
+      />
+
+      {/* Error message */}
+      {error && (
+        <p
+          role="alert"
+          className="text-destructive"
         >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={EventMode.ONLINE}>Online</SelectItem>
-            <SelectItem value={EventMode.OFFLINE}>Offline</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {form.mode === EventMode.OFFLINE ? (
-        <div className="space-y-2">
-          <Label>Venue</Label>
-          <Input
-            value={form.venue}
-            onChange={(e) => update("venue", e.target.value)}
-            required
-          />
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <Label>Meeting URL</Label>
-          <Input
-            type="url"
-            value={form.meetingUrl}
-            onChange={(e) => update("meetingUrl", e.target.value)}
-            required
-          />
-        </div>
+          {error}
+        </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label>Ticket price (₹)</Label>
-          <Input
-            type="number"
-            min="0"
-            step="0.01"
-            value={form.priceInPaise / 100}
-            onChange={(e) =>
-              update(
-                "priceInPaise",
-                Math.round(Number(e.target.value) * 100)
-              )
-            }
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label>Capacity</Label>
-          <Input
-            type="number"
-            min="1"
-            value={form.capacity}
-            onChange={(e) =>
-              update("capacity", Math.max(1, Number(e.target.value)))
-            }
-            required
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label>Status</Label>
-        <Select
-          value={form.status ?? EventStatus.PUBLISHED}
-          onValueChange={(value) =>
-            update("status", value as EventStatus)
-          }
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={EventStatus.DRAFT}>Draft</SelectItem>
-            <SelectItem value={EventStatus.PUBLISHED}>
-              Published
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <Button type="submit" disabled={saving}>
-        {saving ? "Saving..." : "Save event"}
+      {/* Submit button */}
+      <Button
+        type="submit"
+        disabled={saving}
+      >
+        {saving ? "Saving…" : "Save event"}
       </Button>
     </form>
   );

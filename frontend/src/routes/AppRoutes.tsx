@@ -1,140 +1,136 @@
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+} from "react-router-dom";
 
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Loader } from "@/components/common/Loader";
 
-import { Button } from "../components/common/Button";
-import { Loader } from "../components/common/Loader";
+import MainLayout from "@/components/layout/MainLayout";
 
-import { Login } from "../features/auth/pages/Login";
-import { Register } from "../features/auth/pages/Register";
-import { useAuth } from "../features/auth/hooks/useAuth";
+// Authentication
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
-import MainLayout from "../components/layout/MainLayout";
+import type {
+  UserRole,
+} from "@/features/auth/types/auth.types";
 
-import EventsPage from "../features/events/pages/EventsPage";
-import EventDetailsPage from "../features/events/pages/EventDetailsPage";
-import CreateEventPage from "../features/events/pages/CreateEventPage";
-import EditEventPage from "../features/events/pages/EditEventPage";
-import MyEventsPage from "../features/events/pages/MyEventsPage";
+import { Login } from "@/features/auth/pages/Login";
 
-import MyBookingsPage from "../features/bookings/pages/MyBookingsPage";
+import {
+  Register,
+} from "@/features/auth/pages/Register";
 
-type UserRole = "CUSTOMER" | "ORGANIZER" | "ADMIN";
+// Events
+import EventsPage from "@/features/events/pages/EventsPage";
 
-function Home() {
-  const { error, loading, logout, user } = useAuth();
-  const navigate = useNavigate();
+import EventDetailsPage from "@/features/events/pages/EventDetailsPage";
 
-  if (loading) {
-    return <Loader label="Checking your session" />;
-  }
+import CreateEventPage from "@/features/events/pages/CreateEventPage";
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+import EditEventPage from "@/features/events/pages/EditEventPage";
 
-  async function handleLogout() {
-    await logout();
-    navigate("/login", { replace: true });
-  }
+import MyEventsPage from "@/features/events/pages/MyEventsPage";
 
-  return (
-    <main className="home-page">
-      <p className="brand">
-        eventify<span>.</span>
-      </p>
+// Bookings
+import MyBookingsPage from "@/features/bookings/pages/MyBookingsPage";
 
-      <h1>Welcome, {user.name}</h1>
+// Role-based authorization
+function RoleGuard({
+  role,
+}: {
+  role: UserRole;
+}) {
+  const { user } = useAuth();
 
-      <p>You’re signed in as {user.email}.</p>
-
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <Button onClick={handleLogout}>Sign out</Button>
-    </main>
+  return user?.role === role ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/" replace />
   );
 }
 
-function ProtectedRoute({
-  allowedRoles,
-}: {
-  allowedRoles?: UserRole[];
-}) {
+export function AppRoutes() {
   const { user, loading } = useAuth();
 
+  // Wait for session verification
   if (loading) {
-    return <Loader label="Checking your session" />;
+    return (
+      <Loader label="Checking your session" />
+    );
   }
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (
-    allowedRoles &&
-    !allowedRoles.includes(user.role as UserRole)
-  ) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <MainLayout />;
-}
-
-export function AppRoutes() {
   return (
     <Routes>
       {/* Authentication routes */}
-      <Route element={<Login />} path="/login" />
-      <Route element={<Register />} path="/register" />
+      <Route
+        path="/login"
+        element={<Login />}
+      />
 
-      {/* Authenticated routes - CUSTOMER and ORGANIZER */}
-      <Route element={<ProtectedRoute />}>
-        <Route element={<EventsPage />} path="/" />
+      <Route
+        path="/register"
+        element={<Register />}
+      />
+
+      {/* Authenticated routes */}
+      <Route
+        element={
+          user ? (
+            <MainLayout />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      >
+        {/* Common routes */}
         <Route
-          element={<EventDetailsPage />}
+          index
+          element={<EventsPage />}
+        />
+
+        <Route
           path="/events/:id"
+          element={<EventDetailsPage />}
         />
 
         {/* Customer routes */}
         <Route
-          element={
-            <ProtectedRoute allowedRoles={["CUSTOMER"]} />
-          }
+          element={<RoleGuard role="CUSTOMER" />}
         >
           <Route
-            element={<MyBookingsPage />}
             path="/my-bookings"
+            element={<MyBookingsPage />}
           />
         </Route>
 
         {/* Organizer routes */}
         <Route
-          element={
-            <ProtectedRoute allowedRoles={["ORGANIZER"]} />
-          }
+          element={<RoleGuard role="ORGANIZER" />}
         >
           <Route
-            element={<MyEventsPage />}
             path="/my-events"
+            element={<MyEventsPage />}
           />
 
           <Route
-            element={<CreateEventPage />}
             path="/events/create"
+            element={<CreateEventPage />}
           />
 
           <Route
-            element={<EditEventPage />}
             path="/events/:id/edit"
+            element={<EditEventPage />}
           />
         </Route>
       </Route>
 
-      {/* Fallback */}
-      <Route element={<Navigate to="/" replace />} path="*" />
+      {/* Unknown routes */}
+      <Route
+        path="*"
+        element={<Navigate to="/" replace />}
+      />
     </Routes>
   );
 }

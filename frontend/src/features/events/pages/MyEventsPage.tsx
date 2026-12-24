@@ -1,100 +1,175 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { eventApi } from "../services/event.api";
-import type { Event } from "../types/event.types";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
-import { Button } from "../../../components/ui/button";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
+} from "@/components/ui/card";
+
+import {
+  getErrorMessage,
+} from "@/features/auth/services/auth.api";
+
+import { eventApi } from "../services/event.api";
+
+import type { Event } from "../types/event.types";
 
 export default function MyEventsPage() {
   const [events, setEvents] = useState<Event[]>([]);
+
   const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState("");
 
-  const loadEvents = async () => {
-    try {
-      setLoading(true);
-      const response = await eventApi.getMyEvents();
-      setEvents(response.data);
-    } catch {
-      setError("Unable to load your events.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [deleting, setDeleting] = useState<
+    string | null
+  >(null);
 
+  // Fetch organizer's events
   useEffect(() => {
-    loadEvents();
+    let active = true;
+
+    eventApi
+      .getMyEvents()
+      .then((result) => {
+        if (active) {
+          setEvents(result.data);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(getErrorMessage(err));
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this event?")) {
+  // Delete event
+  async function handleDelete(event: Event) {
+    if (
+      deleting ||
+      !window.confirm(`Delete “${event.title}”?`)
+    ) {
       return;
     }
 
-    try {
-      await eventApi.deleteEvent(id);
-      setEvents((prev) => prev.filter((event) => event._id !== id));
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message ?? "Unable to delete event."
-      );
-    }
-  };
+    setDeleting(event._id);
+    setError("");
 
-  if (loading) return <p>Loading your events...</p>;
+    try {
+      await eventApi.deleteEvent(event._id);
+
+      setEvents((prev) =>
+        prev.filter((item) => item._id !== event._id)
+      );
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setDeleting(null);
+    }
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">My Events</h1>
+    <div className="space-y-5">
+      {/* Page header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold">
+          My Events
+        </h1>
 
-        <Button asChild>
-          <Link to="/events/create">Create event</Link>
+        <Button
+          nativeButton={false}
+          render={<Link to="/events/create" />}
+        >
+          Create event
         </Button>
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      {events.length === 0 ? (
-        <p className="text-muted-foreground">
-          You have not created any events yet.
+      {/* Loading state */}
+      {loading && (
+        <p role="status">
+          Loading your events…
         </p>
-      ) : (
-        <div className="grid gap-4">
-          {events.map((event) => (
-            <Card key={event._id}>
-              <CardHeader>
-                <CardTitle>{event.title}</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {event.category} · {event.status}
-                </p>
-              </CardHeader>
-
-              <CardContent className="flex flex-wrap gap-2">
-                <Button variant="outline" asChild>
-                  <Link to={`/events/${event._id}/edit`}>
-                    Edit
-                  </Link>
-                </Button>
-
-                <Button
-                  variant="destructive"
-                  onClick={() => handleDelete(event._id)}
-                >
-                  Delete
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
       )}
+
+      {/* Error state */}
+      {error && (
+        <p
+          role="alert"
+          className="text-destructive"
+        >
+          {error}
+        </p>
+      )}
+
+      {/* Empty state */}
+      {!loading && !error && !events.length && (
+        <p>You have no events yet.</p>
+      )}
+
+      {/* Events list */}
+      {events.map((event) => (
+        <Card key={event._id}>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            {/* Event information */}
+            <div className="min-w-0 space-y-2">
+              <Badge>{event.status}</Badge>
+
+              <h2 className="text-lg font-semibold wrap-anywhere">
+                {event.title}
+              </h2>
+
+              <p className="text-sm text-muted-foreground">
+                {event.category} ·{" "}
+                {new Date(
+                  event.startAt
+                ).toLocaleString()}
+              </p>
+
+              <p>
+                {event.reservedSeats} of{" "}
+                {event.capacity} seats reserved
+              </p>
+            </div>
+
+            {/* Event actions */}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <Link
+                    to={`/events/${event._id}/edit`}
+                  />
+                }
+              >
+                Edit
+              </Button>
+
+              <Button
+                variant="destructive"
+                disabled={deleting !== null}
+                onClick={() => handleDelete(event)}
+              >
+                {deleting === event._id
+                  ? "Deleting…"
+                  : "Delete"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
