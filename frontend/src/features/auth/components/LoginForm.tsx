@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import { Button } from '../../../components/common/Button'
 import { Input } from '../../../components/common/Input'
 import { PasswordInput } from '../../../components/auth/PasswordInput'
+import { useNavigate } from 'react-router-dom'
 
 export function LoginForm() {
   const { login } = useAuth()
@@ -11,6 +12,7 @@ export function LoginForm() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const navigate = useNavigate()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -19,6 +21,7 @@ export function LoginForm() {
 
     try {
       await login({ email, password })
+      navigate('/', { replace: true })
     } catch (submitError) {
       setError(
         submitError instanceof Error
