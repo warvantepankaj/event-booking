@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { Search, X } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 import {
   Select,
-  SelectTrigger,
-  SelectValue,
   SelectContent,
   SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 
 import {
@@ -17,139 +17,232 @@ import {
   type EventFilters as Filters,
 } from "@/features/events/types/event.types";
 
+// Convert backend values into readable labels
+function display(value: string) {
+  if (value === "OFFLINE") {
+    return "In person";
+  }
+
+  return (
+    value.charAt(0) +
+    value.slice(1).toLowerCase()
+  );
+}
+
+// Reusable filter dropdown
+function FilterSelect<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: T[];
+  value?: T;
+  onChange: (value?: T) => void;
+}) {
+  return (
+    <Select<string>
+      value={value ?? "ALL"}
+      onValueChange={(next) =>
+        onChange(
+          options.find((item) => item === next)
+        )
+      }
+    >
+      <SelectTrigger
+        aria-label={label}
+        className="w-full"
+      >
+        <SelectValue>
+          {value ? display(value) : label}
+        </SelectValue>
+      </SelectTrigger>
+
+      <SelectContent>
+        <SelectItem value="ALL">
+          {label}
+        </SelectItem>
+
+        {options.map((item) => (
+          <SelectItem
+            key={item}
+            value={item}
+          >
+            {display(item)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 interface Props {
   filters: Filters;
   onChange: (filters: Filters) => void;
+  onReset: () => void;
 }
 
 export default function EventFilters({
   filters,
   onChange,
+  onReset,
 }: Props) {
-  const [search, setSearch] = useState(
-    filters.search ?? ""
-  );
+  // Update selected filter and reset pagination
+  function update(patch: Partial<Filters>) {
+    onChange({
+      ...filters,
+      ...patch,
+      page: 1,
+    });
+  }
 
-  // Debounced search
-  useEffect(() => {
-    const value = search.trim() || undefined;
-
-    if (value === filters.search) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      onChange({
-        ...filters,
-        page: 1,
-        search: value,
-      });
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [search, filters, onChange]);
+  const active =
+    filters.search ||
+    filters.category ||
+    filters.mode;
 
   return (
-    <div className="grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[2fr_1fr_1fr_auto]">
-      {/* Search */}
-      <Input
-        type="search"
-        aria-label="Search events"
-        placeholder="Search events…"
-        maxLength={150}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-
-      {/* Category filter */}
-      <Select<string>
-        value={filters.category ?? "ALL"}
-        onValueChange={(value) =>
-          onChange({
-            ...filters,
-            page: 1,
-            category: Object.values(EventCategory).find(
-              (category) => category === value
-            ),
-          })
-        }
+    <section
+      aria-label="Event filters"
+      className="
+        rounded-2xl
+        border
+        bg-card
+        p-4
+        shadow-sm
+      "
+    >
+      <div
+        className="
+          grid
+          gap-3
+          md:grid-cols-[2fr_1fr_1fr_auto]
+        "
       >
-        <SelectTrigger
-          aria-label="Category"
-          className="w-full"
-        >
-          <SelectValue>
-            {filters.category ?? "All categories"}
-          </SelectValue>
-        </SelectTrigger>
+        {/* Search input */}
+        <div className="relative min-w-0">
+          <Search
+            className="
+              pointer-events-none
+              absolute
+              top-3
+              left-3
+              size-4
+              text-muted-foreground
+            "
+          />
 
-        <SelectContent>
-          <SelectItem value="ALL">
-            All categories
-          </SelectItem>
+          <Input
+            aria-label="Search events"
+            placeholder="Search by event title"
+            className="px-10"
+            maxLength={150}
+            value={filters.search ?? ""}
+            onChange={(e) =>
+              update({
+                search:
+                  e.target.value || undefined,
+              })
+            }
+          />
 
-          {Object.values(EventCategory).map(
-            (category) => (
-              <SelectItem
-                key={category}
-                value={category}
-              >
-                {category}
-              </SelectItem>
-            )
+          {/* Clear search */}
+          {filters.search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              className="
+                absolute
+                inset-y-0
+                right-0
+                grid
+                w-10
+                place-items-center
+              "
+              onClick={() =>
+                update({
+                  search: undefined,
+                })
+              }
+            >
+              <X size={16} />
+            </button>
           )}
-        </SelectContent>
-      </Select>
+        </div>
 
-      {/* Event mode filter */}
-      <Select<string>
-        value={filters.mode ?? "ALL"}
-        onValueChange={(value) =>
-          onChange({
-            ...filters,
-            page: 1,
-            mode: Object.values(EventMode).find(
-              (mode) => mode === value
-            ),
-          })
-        }
-      >
-        <SelectTrigger
-          aria-label="Event mode"
-          className="w-full"
+        {/* Category dropdown */}
+        <FilterSelect
+          label="All categories"
+          options={Object.values(EventCategory)}
+          value={filters.category}
+          onChange={(category) =>
+            update({ category })
+          }
+        />
+
+        {/* Event mode dropdown */}
+        <FilterSelect
+          label="All modes"
+          options={Object.values(EventMode)}
+          value={filters.mode}
+          onChange={(mode) =>
+            update({ mode })
+          }
+        />
+
+        {/* Clear all filters */}
+        <Button
+          variant="ghost"
+          disabled={!active}
+          onClick={onReset}
         >
-          <SelectValue>
-            {filters.mode ?? "All modes"}
-          </SelectValue>
-        </SelectTrigger>
+          Clear filters
+        </Button>
+      </div>
 
-        <SelectContent>
-          <SelectItem value="ALL">
-            All modes
-          </SelectItem>
+      {/* Active filter badges */}
+      {(filters.category || filters.mode) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(["category", "mode"] as const).map(
+            (key) => {
+              const value = filters[key];
 
-          {Object.values(EventMode).map((mode) => (
-            <SelectItem key={mode} value={mode}>
-              {mode}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+              if (!value) {
+                return null;
+              }
 
-      {/* Reset filters */}
-      <Button
-        variant="outline"
-        onClick={() => {
-          setSearch("");
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={`Remove ${display(value)}`}
+                  className="
+                    flex
+                    items-center
+                    gap-2
+                    rounded-full
+                    bg-accent
+                    px-3
+                    py-2
+                    text-sm
+                    text-accent-foreground
+                  "
+                  onClick={() =>
+                    update({
+                      [key]: undefined,
+                    })
+                  }
+                >
+                  {display(value)}
 
-          onChange({
-            page: 1,
-            limit: filters.limit ?? 10,
-          });
-        }}
-      >
-        Clear filters
-      </Button>
-    </div>
+                  <X size={14} />
+                </button>
+              );
+            }
+          )}
+        </div>
+      )}
+    </section>
   );
 }
