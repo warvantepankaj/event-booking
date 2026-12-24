@@ -1,84 +1,108 @@
-export enum EventCategory {
-  TECHNICAL = "TECHNICAL",
-  CULTURAL = "CULTURAL",
-  SPORTS = "SPORTS",
-  WORKSHOP = "WORKSHOP",
-  SEMINAR = "SEMINAR",
-  HACKATHON = "HACKATHON",
-  OTHER = "OTHER",
-}
+// Event categories
+export const EventCategory = {
+  TECHNICAL: "TECHNICAL",
+  CULTURAL: "CULTURAL",
+  SPORTS: "SPORTS",
+  WORKSHOP: "WORKSHOP",
+  SEMINAR: "SEMINAR",
+  HACKATHON: "HACKATHON",
+  OTHER: "OTHER",
+} as const;
 
-export enum EventMode {
-  ONLINE = "ONLINE",
-  OFFLINE = "OFFLINE",
-}
+export type EventCategory =
+  (typeof EventCategory)[keyof typeof EventCategory];
 
-export enum EventStatus {
-  DRAFT = "DRAFT",
-  PUBLISHED = "PUBLISHED",
-  ARCHIVED = "ARCHIVED",
-}
+// Event modes
+export const EventMode = {
+  ONLINE: "ONLINE",
+  OFFLINE: "OFFLINE",
+} as const;
 
+export type EventMode =
+  (typeof EventMode)[keyof typeof EventMode];
+
+// Event statuses
+export const EventStatus = {
+  DRAFT: "DRAFT",
+  PUBLISHED: "PUBLISHED",
+  ARCHIVED: "ARCHIVED",
+} as const;
+
+export type EventStatus =
+  (typeof EventStatus)[keyof typeof EventStatus];
+
+// Event returned by the backend
 export interface Event {
   _id: string;
   title: string;
   description: string;
   category: EventCategory;
+
   coverImageUrl?: string;
+
   startAt: string;
   endAt: string;
+
   mode: EventMode;
   venue?: string;
   meetingUrl?: string;
+
   priceInPaise: number;
   currency: string;
+
   capacity: number;
   reservedSeats: number;
+
   status: EventStatus;
   createdBy: string;
+
   createdAt: string;
   updatedAt: string;
 }
 
+// Create event request
 export interface CreateEventInput {
   title: string;
   description: string;
   category: EventCategory;
+
   coverImageUrl?: string;
+
   startAt: string;
   endAt: string;
+
   mode: EventMode;
   venue?: string;
   meetingUrl?: string;
+
   priceInPaise: number;
   capacity: number;
+
   status?: EventStatus;
 }
 
+// Update event request
 export type UpdateEventInput = Partial<CreateEventInput>;
 
+// Event search, filters and pagination
 export interface EventFilters {
   page?: number;
   limit?: number;
+
   category?: EventCategory;
   mode?: EventMode;
+
   startDate?: string;
   endDate?: string;
+
   minPrice?: number;
   maxPrice?: number;
+
   search?: string;
 }
 
-export interface Pagination {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
-
-export interface ApiResponse<T> {
-  success: boolean;
-  message: string;
-  data: T;
-  pagination?: Pagination;
-}
+// Preserve existing imports until API services are updated
+export type {
+  ApiResponse,
+  Pagination,
+} from "@/api/types";
