@@ -1,140 +1,183 @@
+import {
+  lazy,
+  Suspense,
+} from "react";
 
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+} from "react-router-dom";
 
-import { Button } from "../components/common/Button";
-import { Loader } from "../components/common/Loader";
+import { Loader } from "@/components/common/Loader";
 
-import { Login } from "../features/auth/pages/Login";
-import { Register } from "../features/auth/pages/Register";
-import { useAuth } from "../features/auth/hooks/useAuth";
+import MainLayout from "@/components/layout/MainLayout";
 
-import MainLayout from "../components/layout/MainLayout";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
-import EventsPage from "../features/events/pages/EventsPage";
-import EventDetailsPage from "../features/events/pages/EventDetailsPage";
-import CreateEventPage from "../features/events/pages/CreateEventPage";
-import EditEventPage from "../features/events/pages/EditEventPage";
-import MyEventsPage from "../features/events/pages/MyEventsPage";
+import type {
+  UserRole,
+} from "@/features/auth/types/auth.types";
 
-import MyBookingsPage from "../features/bookings/pages/MyBookingsPage";
+// Authentication pages
+import { Login } from "@/features/auth/pages/Login";
 
-type UserRole = "CUSTOMER" | "ORGANIZER" | "ADMIN";
+import {
+  Register,
+} from "@/features/auth/pages/Register";
 
-function Home() {
-  const { error, loading, logout, user } = useAuth();
-  const navigate = useNavigate();
+// Lazy-loaded event pages
+const EventsPage = lazy(
+  () => import("@/features/events/pages/EventsPage")
+);
 
-  if (loading) {
-    return <Loader label="Checking your session" />;
-  }
+const EventDetailsPage = lazy(
+  () =>
+    import(
+      "@/features/events/pages/EventDetailsPage"
+    )
+);
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+const CreateEventPage = lazy(
+  () =>
+    import(
+      "@/features/events/pages/CreateEventPage"
+    )
+);
 
-  async function handleLogout() {
-    await logout();
-    navigate("/login", { replace: true });
-  }
+const EditEventPage = lazy(
+  () =>
+    import(
+      "@/features/events/pages/EditEventPage"
+    )
+);
 
-  return (
-    <main className="home-page">
-      <p className="brand">
-        eventify<span>.</span>
-      </p>
+const MyEventsPage = lazy(
+  () =>
+    import(
+      "@/features/events/pages/MyEventsPage"
+    )
+);
 
-      <h1>Welcome, {user.name}</h1>
+// Lazy-loaded booking page
+const MyBookingsPage = lazy(
+  () =>
+    import(
+      "@/features/bookings/pages/MyBookingsPage"
+    )
+);
 
-      <p>You’re signed in as {user.email}.</p>
+// Role-based authorization
+function RoleGuard({
+  role,
+}: {
+  role: UserRole;
+}) {
+  const { user } = useAuth();
 
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <Button onClick={handleLogout}>Sign out</Button>
-    </main>
+  return user?.role === role ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/" replace />
   );
 }
 
-function ProtectedRoute({
-  allowedRoles,
-}: {
-  allowedRoles?: UserRole[];
-}) {
+export function AppRoutes() {
   const { user, loading } = useAuth();
 
+  // Verify existing authentication session
   if (loading) {
-    return <Loader label="Checking your session" />;
+    return (
+      <Loader label="Checking your session" />
+    );
   }
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (
-    allowedRoles &&
-    !allowedRoles.includes(user.role as UserRole)
-  ) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <MainLayout />;
-}
-
-export function AppRoutes() {
   return (
-    <Routes>
-      {/* Authentication routes */}
-      <Route element={<Login />} path="/login" />
-      <Route element={<Register />} path="/register" />
-
-      {/* Authenticated routes - CUSTOMER and ORGANIZER */}
-      <Route element={<ProtectedRoute />}>
-        <Route element={<EventsPage />} path="/" />
+    <Suspense
+      fallback={
+        <Loader label="Loading page" />
+      }
+    >
+      <Routes>
+        {/* Authentication routes */}
         <Route
-          element={<EventDetailsPage />}
-          path="/events/:id"
+          path="/login"
+          element={<Login />}
         />
 
-        {/* Customer routes */}
+        <Route
+          path="/register"
+          element={<Register />}
+        />
+
+        {/* Authenticated routes */}
         <Route
           element={
-            <ProtectedRoute allowedRoles={["CUSTOMER"]} />
+            user ? (
+              <MainLayout />
+            ) : (
+              <Navigate
+                to="/login"
+                replace
+              />
+            )
           }
         >
+          {/* Common routes */}
           <Route
-            element={<MyBookingsPage />}
-            path="/my-bookings"
+            index
+            element={<EventsPage />}
           />
+
+          <Route
+            path="/events/:id"
+            element={<EventDetailsPage />}
+          />
+
+          {/* Customer routes */}
+          <Route
+            element={
+              <RoleGuard role="CUSTOMER" />
+            }
+          >
+            <Route
+              path="/my-bookings"
+              element={<MyBookingsPage />}
+            />
+          </Route>
+
+          {/* Organizer routes */}
+          <Route
+            element={
+              <RoleGuard role="ORGANIZER" />
+            }
+          >
+            <Route
+              path="/my-events"
+              element={<MyEventsPage />}
+            />
+
+            <Route
+              path="/events/create"
+              element={<CreateEventPage />}
+            />
+
+            <Route
+              path="/events/:id/edit"
+              element={<EditEventPage />}
+            />
+          </Route>
         </Route>
 
-        {/* Organizer routes */}
+        {/* Fallback route */}
         <Route
+          path="*"
           element={
-            <ProtectedRoute allowedRoles={["ORGANIZER"]} />
+            <Navigate to="/" replace />
           }
-        >
-          <Route
-            element={<MyEventsPage />}
-            path="/my-events"
-          />
-
-          <Route
-            element={<CreateEventPage />}
-            path="/events/create"
-          />
-
-          <Route
-            element={<EditEventPage />}
-            path="/events/:id/edit"
-          />
-        </Route>
-      </Route>
-
-      {/* Fallback */}
-      <Route element={<Navigate to="/" replace />} path="*" />
-    </Routes>
+        />
+      </Routes>
+    </Suspense>
   );
 }

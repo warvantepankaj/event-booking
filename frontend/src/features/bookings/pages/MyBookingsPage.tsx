@@ -1,45 +1,76 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
-import { bookingApi } from "../services/booking.api";
-import {
-  BookingStatus,
-  type Booking,
-} from "../types/booking.types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
-import { Button } from "../../../components/ui/button";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
+} from "@/components/ui/card";
+
+import { getErrorMessage } from "@/features/auth/services/auth.api";
+
+import { bookingApi } from "../services/booking.api";
+
+import type {
+  Booking,
+} from "../types/booking.types";
+
+import type { Paginated } from "@/api/types";
 
 export default function MyBookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { state } = useLocation();
+
+  const [notice, setNotice] = useState<string>(
+    state?.notice ?? ""
+  );
+
+  const [page, setPage] = useState(1);
+
+  const [result, setResult] =
+    useState<Paginated<Booking> | null>(null);
+
   const [error, setError] = useState("");
 
-  const loadBookings = async () => {
-    try {
-      setLoading(true);
+  const [busy, setBusy] = useState<string | null>(
+    null
+  );
 
-      const response = await bookingApi.getMyBookings();
-      setBookings(response.data);
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message ?? "Unable to load bookings."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Fetch customer bookings
   useEffect(() => {
-    loadBookings();
-  }, []);
+    let active = true;
 
-  const handleCancel = async (booking: Booking) => {
+    bookingApi
+      .getMyBookings(page, 10)
+      .then((data) => {
+        if (active) {
+          setResult(data);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(getErrorMessage(err));
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [page]);
+
+  // Change pagination
+  function changePage(next: number) {
+    setResult(null);
+    setError("");
+    setNotice("");
+    setPage(next);
+  }
+
+  // Cancel eligible booking
+  async function cancel(booking: Booking) {
     if (
+      busy ||
       !window.confirm(
         `Cancel booking ${booking.bookingReference}?`
       )
@@ -47,95 +78,166 @@ export default function MyBookingsPage() {
       return;
     }
 
+    setBusy(booking._id);
+    setError("");
+    setNotice("");
+
     try {
-      await bookingApi.cancelBooking(booking._id, {
-        reason: "Cancelled by customer",
-      });
-
-      await loadBookings();
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message ??
-          "Unable to cancel booking. Paid confirmed bookings may require refund processing."
+      await bookingApi.cancelBooking(
+        booking._id,
+        {
+          reason: "Cancelled by customer",
+        }
       );
-    }
-  };
 
-  if (loading) return <p>Loading bookings...</p>;
+      // Update booking after successful API response
+      setResult((prev) =>
+        prev && ({
+          ...prev,
+          data: prev.data.map((item) =>
+            item._id === booking._id
+              ? {
+                  ...item,
+                  status: "CANCELLED" as const,
+                }
+              : item
+          ),
+        })
+      );
+
+      setNotice("Booking cancelled.");
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const pages =
+    result?.pagination.totalPages ?? 0;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold">My Bookings</h1>
+    <div className="space-y-5">
+      {/* Page heading */}
+      <h1 className="text-3xl font-bold">
+        My Bookings
+      </h1>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      {bookings.length === 0 ? (
-        <p className="text-muted-foreground">
-          You have not booked any events yet.
+      {/* Success message */}
+      {notice && (
+        <p role="status">
+          {notice}
         </p>
-      ) : (
-        <div className="grid gap-4">
-          {bookings.map((booking) => {
-            const event =
-              typeof booking.eventId === "string"
-                ? null
-                : booking.eventId;
+      )}
 
-            const canCancel =
-              booking.status === BookingStatus.CONFIRMED &&
-              booking.bookingType === "FREE";
+      {/* Error message */}
+      {error && (
+        <p
+          role="alert"
+          className="text-destructive"
+        >
+          {error}
+        </p>
+      )}
 
-            return (
-              <Card key={booking._id}>
-                <CardHeader>
-                  <CardTitle>
-                    {event?.title ?? "Event"}
-                  </CardTitle>
+      {/* Loading state */}
+      {!result && !error && (
+        <p role="status">
+          Loading bookings…
+        </p>
+      )}
 
-                  <p className="text-sm text-muted-foreground">
-                    Booking reference: {booking.bookingReference}
-                  </p>
-                </CardHeader>
+      {/* Empty state */}
+      {result?.data.length === 0 && (
+        <p>No bookings on this page.</p>
+      )}
 
-                <CardContent className="space-y-2">
-                  <p>Status: {booking.status}</p>
-                  <p>Booking type: {booking.bookingType}</p>
-                  <p>Tickets: {booking.quantity}</p>
+      {/* Booking list */}
+      {result?.data.map((b) => {
+        const event =
+          typeof b.eventId === "string"
+            ? null
+            : b.eventId;
 
-                  <p>
-                    Amount: ₹
-                    {(booking.amountInPaise / 100).toLocaleString(
-                      "en-IN"
-                    )}
-                  </p>
+        return (
+          <Card key={b._id}>
+            <CardContent className="space-y-3 wrap-anywhere">
+              <Badge>
+                {b.status.replaceAll("_", " ")}
+              </Badge>
 
-                  {event && (
-                    <p>
-                      Event date:{" "}
-                      {new Date(event.startAt).toLocaleString()}
-                    </p>
-                  )}
+              <h2 className="text-xl font-semibold">
+                {event?.title ?? "Event"}
+              </h2>
 
-                  {canCancel && (
-                    <Button
-                      variant="destructive"
-                      onClick={() => handleCancel(booking)}
-                    >
-                      Cancel booking
-                    </Button>
-                  )}
+              {event && (
+                <p>
+                  {new Date(
+                    event.startAt
+                  ).toLocaleString()}
+                </p>
+              )}
 
-                  {booking.status === BookingStatus.PENDING_PAYMENT && (
-                    <p className="text-sm text-muted-foreground">
-                      Payment is pending. Complete payment to confirm
-                      this booking.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+              <p>
+                Reference {b.bookingReference} ·{" "}
+                {b.bookingType}
+              </p>
+
+              <p>
+                {b.quantity} tickets · ₹
+                {(b.amountInPaise / 100).toLocaleString(
+                  "en-IN"
+                )}
+              </p>
+
+              {/* Pending payment */}
+              {b.status === "PENDING_PAYMENT" && (
+                <p>
+                  Payment required to confirm this
+                  booking.
+                </p>
+              )}
+
+              {/* Cancel free confirmed bookings */}
+              {b.status === "CONFIRMED" &&
+                b.bookingType === "FREE" && (
+                  <Button
+                    variant="destructive"
+                    disabled={busy !== null}
+                    onClick={() => cancel(b)}
+                  >
+                    {busy === b._id
+                      ? "Cancelling…"
+                      : "Cancel booking"}
+                  </Button>
+                )}
+            </CardContent>
+          </Card>
+        );
+      })}
+
+      {/* Pagination */}
+      {(pages > 1 || page > 1) && (
+        <nav
+          aria-label="Booking pages"
+          className="flex flex-wrap items-center justify-center gap-3"
+        >
+          <Button
+            disabled={!!busy || page <= 1}
+            onClick={() => changePage(page - 1)}
+          >
+            Previous
+          </Button>
+
+          <span>Page {page}</span>
+
+          <Button
+            disabled={!!busy || page >= pages}
+            onClick={() => changePage(page + 1)}
+          >
+            Next
+          </Button>
+        </nav>
       )}
     </div>
   );
