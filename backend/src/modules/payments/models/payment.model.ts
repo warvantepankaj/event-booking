@@ -82,6 +82,12 @@ const paymentSchema = new Schema(
     capturedAt: {
       type: Date,
     },
+
+    requiresReconciliation: {
+  type: Boolean,
+  required: true,
+  default: false,
+},
   },
   {
     timestamps: true,
@@ -107,6 +113,12 @@ paymentSchema.index(
 // Fetch payment attempts for an order
 paymentSchema.index({
   paymentOrderId: 1,
+  createdAt: -1,
+});
+
+// Find payments requiring manual reconciliation
+paymentSchema.index({
+  requiresReconciliation: 1,
   createdAt: -1,
 });
 
